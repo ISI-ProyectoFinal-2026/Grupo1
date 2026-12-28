@@ -19,10 +19,10 @@ Mantener YOLOv8n (exige publicar el código o pagar una licencia), YOLOX-Tiny, Y
 
 ## Consecuencias
 
-- La detección tarda unos 100 ms por foto en CPU, contra unos 45 ms de YOLOv8n; con el embedding incluido, el total pasa de cerca de 0,19 s a 0,22 s.
+- La detección tarda unos 50 ms más por foto en CPU (mediana de 116 ms contra 64 ms); el análisis completo queda cerca de 0,3 s con los dos detectores, muy por debajo del objetivo de 5 s.
 - El modelo confundía manchas muy chicas con aves: se ignoran las detecciones que ocupan menos del 0,25 % de la foto.
 - El efecto sobre pares de la misma mascota se midió con pocas fotos (39 fotos de 6 animales): hay que revisarlo con los matches que confirmen o rechacen los usuarios.
 
 ## Referencias
 
-[Modelo D-FINE-N COCO](https://huggingface.co/ustc-community/dfine-nano-coco); [código de D-FINE](https://github.com/Peterande/D-FINE); [licencias de Ultralytics](https://www.ultralytics.com/license); [ADR-0018](0018-criterio-evolucion-tecnologica.md) (criterio de evolución tecnológica).
+[Comparación YOLOv8n y D-FINE-N](evidencia/0036-dfine/INFORME.md); [Modelo D-FINE-N COCO](https://huggingface.co/ustc-community/dfine-nano-coco); [código de D-FINE](https://github.com/Peterande/D-FINE); [licencias de Ultralytics](https://www.ultralytics.com/license); [ADR-0018](0018-criterio-evolucion-tecnologica.md) (criterio de evolución tecnológica).
