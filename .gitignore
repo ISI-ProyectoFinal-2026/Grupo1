@@ -18,7 +18,7 @@ __pycache__/
 venv/
 .pytest_cache/
 
-# Pesos de modelos ML descargados automaticamente (ultralytics/open_clip)
+# Pesos de modelos ML descargados automaticamente (Hugging Face)
 *.pt
 *.pth
 *.onnx

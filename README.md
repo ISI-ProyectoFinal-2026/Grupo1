@@ -34,7 +34,7 @@ Monorepo con dos backends ([ADR-0001](docs/adr/0001-monorepo-y-dos-backends.md))
 |---|---|
 | Frontend (`frontend/`) | React 19, TypeScript, Vite, Tailwind CSS, TanStack Query, Zod, Leaflet |
 | Backend principal (`backend/`) | Node.js, Express 5, TypeScript, Zod, Prisma 5, Socket.IO |
-| Backend IA (`backend-ia/`) | Python, FastAPI, YOLOv8n (detección), DINOv2 ViT-B/14 (embeddings de 768 dimensiones) |
+| Backend IA (`backend-ia/`) | Python, FastAPI, D-FINE-N (detección), DINOv2 ViT-B/14 (embeddings de 768 dimensiones) |
 | Base de datos | PostgreSQL con PostGIS y pgvector (Docker) |
 | Almacenamiento de imágenes | Cloudflare R2 con URLs prefirmadas |
 | Mapas | Leaflet + OpenStreetMap; geocodificación con Nominatim a través del backend |
@@ -63,7 +63,7 @@ docker compose ps      # los cuatro servicios en estado healthy
 | Backend IA | <http://localhost:8000> |
 
 - El backend aplica las migraciones pendientes (`prisma migrate deploy`) cada vez que arranca.
-- La imagen del Backend IA incluye los pesos de YOLOv8n y DINOv2: el servicio arranca sin red.
+- La imagen del Backend IA incluye los pesos de D-FINE-N y DINOv2: el servicio arranca sin red.
 - Dentro de Compose, `INTERNAL_API_KEY` es la misma para los dos backends (default `dev-internal-key`); `DATABASE_URL`, `AI_SERVICE_URL` y los puertos se fijan en `docker-compose.yml`. Variables opcionales: [docker/ENV_VARS.md](docker/ENV_VARS.md).
 
 Chequeo previo a la demo (R2, clave interna, Backend IA, teselas de OSM y SMTP, en menos de 30 s):

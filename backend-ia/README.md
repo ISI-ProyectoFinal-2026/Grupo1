@@ -66,12 +66,12 @@ POST /images/embedding   { "image_url": "https://..." }
 
 Internamente (`app/services/image_analysis_service.py`):
 
-1. Descarga la imagen (máximo 10 MB, timeout de 10 s) y corre **YOLOv8n** (`app/ml/pipeline.py`) para detectar y recortar el animal (cualquier clase animal de COCO: `bird`, `cat`, `dog`, `horse`, etc.).
+1. Descarga la imagen (máximo 10 MB, timeout de 10 s) y corre **D-FINE-N** (`ustc-community/dfine-nano-coco` vía `transformers`) (`app/ml/pipeline.py`) para detectar y recortar el animal (cualquier clase animal de COCO: `bird`, `cat`, `dog`, `horse`, etc.).
 2. Genera el embedding con **DINOv2 ViT-B/14** (`vit_base_patch14_dinov2.lvd142m` vía `timm`, entrada a 224px), normalizado (norma L2 = 1). La inferencia corre en un thread (`asyncio.to_thread`) para no bloquear el event loop.
 
 La búsqueda de matches, sus parámetros (`MATCH_THRESHOLD`, `NOTIFY_THRESHOLD`, etc.) y las notificaciones viven en el Backend Principal (`../backend/src/services/report-matching.service.ts` y `../backend/src/config/matching.ts`, ver `../backend/README.md`).
 
-Modelo y umbrales dependen del checkpoint exacto: no cambiar el modelo de embeddings ni YOLO sin volver a validar contra un set etiquetado, porque cambian la dimensión del vector y la escala de los porcentajes.
+Modelo y umbrales dependen del checkpoint exacto: no cambiar el modelo de embeddings ni el detector sin volver a validar contra un set etiquetado, porque cambian la dimensión del vector y la escala de los porcentajes.
 
 **Límite conocido:** perros de la misma raza pueden puntuar por encima de otra foto del mismo perro (en la validación, ~0.52–0.62 contra ~0.39–0.47). Es un límite del modelo con estos umbrales, no un bug.
 
@@ -95,7 +95,7 @@ npm run reembed:reports               # solo publicados
 npm run reembed:reports -- --all      # todos los que tienen imagen
 ```
 
-- Fuera de Docker, el primer arranque descarga los pesos de YOLOv8n y DINOv2 (necesita internet). La imagen de Docker (`Dockerfile`) los descarga durante el build y arranca con `HF_HUB_OFFLINE=1`, sin red.
+- Fuera de Docker, el primer arranque descarga los pesos de D-FINE-N y DINOv2 (necesita internet). La imagen de Docker (`Dockerfile`) los descarga durante el build y arranca con `HF_HUB_OFFLINE=1`, sin red.
 - Si actualizás el código sin migrar, los inserts fallan: la columna sigue en 512 dimensiones y el vector nuevo tiene 768.
 - Borrá los matches `pending` viejos antes del paso 3 si querés descartar los calculados con el modelo anterior: el upsert no elimina los que ahora quedan bajo el umbral.
 ## Tests
@@ -104,4 +104,4 @@ npm run reembed:reports -- --all      # todos los que tienen imagen
 python -m pytest
 ```
 
-No necesita base de datos; los modelos YOLO/DINOv2 se mockean en los tests para no depender de pesos descargados ni de inferencia real (ver `tests/conftest.py`).
+No necesita base de datos; los modelos D-FINE/DINOv2 se mockean en los tests para no depender de pesos descargados ni de inferencia real (ver `tests/conftest.py`).

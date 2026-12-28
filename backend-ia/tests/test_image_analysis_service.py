@@ -81,7 +81,7 @@ async def test_reports_no_animal_and_skips_the_quality_check(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_runs_inference_off_the_event_loop_thread(monkeypatch):
-    """YOLO inference is CPU-bound: on the loop thread it would stall every
+    """D-FINE inference is CPU-bound: on the loop thread it would stall every
     other request the service is handling."""
     _serve_bytes(monkeypatch, _png_bytes())
     loop_thread = threading.get_ident()

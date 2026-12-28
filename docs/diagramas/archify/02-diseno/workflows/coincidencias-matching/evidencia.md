@@ -25,7 +25,7 @@
 
 | Elemento | Estado | Evidencia |
 | --- | --- | --- |
-| Embedding DINOv2 — YOLO recorta, 768 dimensiones | Verificado en código | `backend-ia/app/main.py:112-128`; `backend-ia/app/services/embedding_service.py:24-51` |
+| Embedding DINOv2 — D-FINE-N recorta, 768 dim. | Verificado en código | `backend-ia/app/main.py:112-128`; `backend-ia/app/services/embedding_service.py:24-51`; detector: `backend-ia/app/ml/pipeline.py:29` (ADR-0036) |
 | Busca candidatos — published, tipo opuesto, 5 km, 30 días | Verificado en código | `backend-ia/app/services/matching_service.py:73-130` |
 | UPSERT report_matches — similitud coseno ≥ 0,45 | Verificado en código | `backend-ia/app/services/matching_service.py:39-40`; `backend-ia/app/services/matching_service.py:132-160` |
 | Aviso interno de match — POST .../internal/match | Verificado en código | `backend-ia/app/services/matching_service.py:43-70`; `backend/src/routes/notifications.routes.ts:12-14`; `backend/src/services/notifications.service.ts:59` |

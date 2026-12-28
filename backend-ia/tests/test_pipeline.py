@@ -1,9 +1,9 @@
-"""Tests de app.ml.pipeline — detección (YOLO) + embedding (DINOv2).
+"""Tests de app.ml.pipeline — detección (D-FINE) + embedding (DINOv2).
 
-Los constructores reales de YOLO/DINOv2 están parcheados en
-tests/conftest.py antes de importar este módulo, así que `pipeline.yolo_model`
-y `pipeline.dino_model`/`dino_transform` son mocks: cada test configura el
-resultado que el modelo "real" habría devuelto.
+Los constructores reales de D-FINE/DINOv2 están parcheados en
+tests/conftest.py antes de importar este módulo, así que los modelos y
+sus transformaciones en `pipeline` son mocks: cada test configura el resultado
+que el modelo "real" habría devuelto.
 """
 
 import pytest
@@ -13,18 +13,16 @@ from PIL import Image
 from app.ml import pipeline
 
 
-class FakeBox:
-    """Imita ultralytics.engine.results.Boxes para una sola detección."""
-
-    def __init__(self, cls_id: int, conf: float, xyxy: tuple[int, int, int, int]):
-        self.cls = [cls_id]
-        self.conf = [conf]
-        self.xyxy = [list(xyxy)]
-
-
-class FakeResult:
-    def __init__(self, boxes: list[FakeBox]):
-        self.boxes = boxes
+def _detections(names: dict[int, str], *found: tuple[int, float, tuple[int, int, int, int]]) -> None:
+    """Make the detector return `found`, as (class id, confidence, xyxy)."""
+    pipeline.detector_model.config.id2label = names
+    pipeline.detector_processor.post_process_object_detection.return_value = [
+        {
+            "scores": torch.tensor([conf for _, conf, _ in found]),
+            "labels": torch.tensor([cls_id for cls_id, _, _ in found], dtype=torch.int64),
+            "boxes": torch.tensor([xyxy for _, _, xyxy in found], dtype=torch.float32).reshape(-1, 4),
+        }
+    ]
 
 
 def _image(width: int = 100, height: int = 100) -> Image.Image:
@@ -32,8 +30,7 @@ def _image(width: int = 100, height: int = 100) -> Image.Image:
 
 
 def test_detect_and_crop_detecta_perro():
-    pipeline.yolo_model.names = {16: "dog"}
-    pipeline.yolo_model.return_value = [FakeResult([FakeBox(16, 0.9, (10, 10, 50, 50))])]
+    _detections({16: "dog"}, (16, 0.9, (10, 10, 50, 50)))
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -42,8 +39,7 @@ def test_detect_and_crop_detecta_perro():
 
 
 def test_detect_and_crop_detecta_gato():
-    pipeline.yolo_model.names = {15: "cat"}
-    pipeline.yolo_model.return_value = [FakeResult([FakeBox(15, 0.8, (0, 0, 20, 30))])]
+    _detections({15: "cat"}, (15, 0.8, (0, 0, 20, 30)))
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -54,8 +50,7 @@ def test_detect_and_crop_detecta_gato():
 # Same criterion as contains_animal (the upload screening): a bird accepted when
 # uploading must not end up rejected by the async moderation (PR #195 review).
 def test_detect_and_crop_acepta_cualquier_animal():
-    pipeline.yolo_model.names = {14: "bird"}
-    pipeline.yolo_model.return_value = [FakeResult([FakeBox(14, 0.7, (5, 5, 25, 35))])]
+    _detections({14: "bird"}, (14, 0.7, (5, 5, 25, 35)))
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -64,8 +59,7 @@ def test_detect_and_crop_acepta_cualquier_animal():
 
 
 def test_detect_and_crop_sin_mascota_devuelve_none():
-    pipeline.yolo_model.names = {0: "person"}
-    pipeline.yolo_model.return_value = [FakeResult([FakeBox(0, 0.95, (0, 0, 20, 30))])]
+    _detections({0: "person"}, (0, 0.95, (0, 0, 20, 30)))
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -73,8 +67,7 @@ def test_detect_and_crop_sin_mascota_devuelve_none():
 
 
 def test_detect_and_crop_sin_detecciones_devuelve_none():
-    pipeline.yolo_model.names = {}
-    pipeline.yolo_model.return_value = [FakeResult([])]
+    _detections({})
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -85,15 +78,7 @@ def test_detect_and_crop_sin_detecciones_devuelve_none():
 # "sheep" 0.61, the pet in the foreground as "dog" 0.37. Picking by confidence
 # alone embedded a strip of fur and grass instead of the reported pet.
 def test_detect_and_crop_no_elige_un_animal_chico_del_borde_sobre_el_principal():
-    pipeline.yolo_model.names = {16: "dog", 18: "sheep"}
-    pipeline.yolo_model.return_value = [
-        FakeResult(
-            [
-                FakeBox(18, 0.61, (0, 17, 22, 43)),
-                FakeBox(16, 0.37, (6, 4, 89, 87)),
-            ]
-        )
-    ]
+    _detections({16: "dog", 18: "sheep"}, (18, 0.61, (0, 17, 22, 43)), (16, 0.37, (6, 4, 89, 87)))
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -102,15 +87,7 @@ def test_detect_and_crop_no_elige_un_animal_chico_del_borde_sobre_el_principal()
 
 
 def test_detect_and_crop_elige_la_deteccion_de_mayor_confianza():
-    pipeline.yolo_model.names = {15: "cat", 16: "dog"}
-    pipeline.yolo_model.return_value = [
-        FakeResult(
-            [
-                FakeBox(15, 0.4, (0, 0, 10, 10)),
-                FakeBox(16, 0.9, (5, 5, 25, 25)),
-            ]
-        )
-    ]
+    _detections({15: "cat", 16: "dog"}, (15, 0.4, (0, 0, 10, 10)), (16, 0.9, (5, 5, 25, 25)))
 
     crop = pipeline.detect_and_crop(_image())
 
@@ -159,12 +136,37 @@ def test_generate_embedding_rellena_a_cuadrado_sin_recortar_al_animal():
     assert padded.getpixel((99, 50)) == pipeline.PAD_COLOR
 
 
+def test_detect_and_crop_recorta_dentro_de_la_foto():
+    _detections({16: "dog"}, (16, 0.9, (-5, -3, 60, 104)))
+
+    crop = pipeline.detect_and_crop(_image())
+
+    assert crop is not None
+    assert crop.size == (60, 100)
+
+
+# Real case (tests/fixtures/landscape.jpg): stones in a lake detected as "bird" 0.60.
+def test_detect_and_crop_ignora_motas_de_la_foto():
+    _detections({14: "bird"}, (14, 0.6, (50, 50, 54, 54)))
+
+    assert pipeline.detect_and_crop(_image()) is None
+    assert pipeline.contains_animal(_image()) is False
+
+
+def test_el_detector_recibe_el_umbral_y_el_tamano_alto_por_ancho():
+    _detections({})
+
+    pipeline.detect_and_crop(_image(width=80, height=40))
+
+    kwargs = pipeline.detector_processor.post_process_object_detection.call_args.kwargs
+    assert kwargs == {"threshold": pipeline.DETECTION_THRESHOLD, "target_sizes": [(40, 80)]}
+
+
 # --- contains_animal: any COCO animal class, not only cats/dogs -------------
 
 
 def test_contains_animal_true_for_dog():
-    pipeline.yolo_model.names = {16: "dog"}
-    pipeline.yolo_model.return_value = [FakeResult([FakeBox(16, 0.9, (10, 10, 50, 50))])]
+    _detections({16: "dog"}, (16, 0.9, (10, 10, 50, 50)))
 
     assert pipeline.contains_animal(_image()) is True
 
@@ -174,24 +176,19 @@ def test_contains_animal_true_for_dog():
     [(14, "bird"), (15, "cat"), (17, "horse"), (20, "elephant"), (23, "giraffe")],
 )
 def test_contains_animal_true_for_any_coco_animal(cls_id, label):
-    pipeline.yolo_model.names = {cls_id: label}
-    pipeline.yolo_model.return_value = [FakeResult([FakeBox(cls_id, 0.7, (0, 0, 10, 10))])]
+    _detections({cls_id: label}, (cls_id, 0.7, (0, 0, 10, 10)))
 
     assert pipeline.contains_animal(_image()) is True
 
 
 def test_contains_animal_false_when_only_non_animals_are_detected():
-    pipeline.yolo_model.names = {0: "person", 2: "car"}
-    pipeline.yolo_model.return_value = [
-        FakeResult([FakeBox(0, 0.95, (0, 0, 20, 30)), FakeBox(2, 0.9, (5, 5, 40, 40))])
-    ]
+    _detections({0: "person", 2: "car"}, (0, 0.95, (0, 0, 20, 30)), (2, 0.9, (5, 5, 40, 40)))
 
     assert pipeline.contains_animal(_image()) is False
 
 
 def test_contains_animal_false_without_detections():
-    pipeline.yolo_model.names = {}
-    pipeline.yolo_model.return_value = [FakeResult([]), FakeResult(None)]
+    _detections({})
 
     assert pipeline.contains_animal(_image()) is False
 

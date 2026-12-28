@@ -65,9 +65,9 @@ Verifica que los tests de la IA pasan contra una base de datos real con PostGIS 
 | Setup Node.js + Run migrations | Necesario para crear el schema que los tests de Python usan |
 | Setup Python 3.11 | Con cache de pip — la primera corrida es lenta por torch/torchvision |
 | Install Python dependencies | `pip install -r requirements.txt` |
-| Run tests | `pytest tests/ -v` — YOLO y OpenCLIP son mockeados por `conftest.py` |
+| Run tests | `pytest tests/ -v` — D-FINE-N y DINOv2 son mockeados por `conftest.py` |
 
-**Nota sobre dependencias pesadas:** torch, torchvision y ultralytics (~2GB) se cachean entre corridas. La primera ejecución tarda varios minutos; las siguientes son rápidas.
+**Nota sobre dependencias pesadas:** torch, torchvision y transformers se cachean entre corridas. La primera ejecución tarda varios minutos; las siguientes son rápidas.
 
 ---
 

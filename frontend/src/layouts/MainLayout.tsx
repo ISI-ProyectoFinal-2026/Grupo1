@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth.store";
+import { logout as logoutRequest } from "@/services/auth.service";
 import LocationConsentModal from "@/components/account/LocationConsentModal";
 import UnverifiedEmailBanner from "@/components/auth/UnverifiedEmailBanner";
 import NotificationBell from "@/components/notifications/NotificationBell";
@@ -35,19 +36,29 @@ function MainLayout() {
     setIsMoreOpen(false);
   }
 
-  function handleLogout() {
+  async function handleLogout() {
     setIsMoreOpen(false);
-    // Navegar antes de limpiar la sesión: si el token cae primero, ProtectedRoute
-    // redirige a /login con state.from y el login vuelve a la ruta protegida.
-    navigate("/login", { replace: true });
-    setTimeout(logout);
-    // Limpiar el caché de queries evita que, en un navegador compartido, el
-    // próximo usuario vea datos cacheados del anterior (['notifications'],
-    // ['business','me'], ['chats']) durante el primer render antes del refetch.
-    // El QueryClient vive una sola vez (lib/query-client.ts) y sobrevive al
-    // logout; el camino de 401 lo limpia en api.ts y el botón de logout acá
-    // (issue #175).
-    queryClient.clear();
+    try {
+      // revoca el JWT; si falla, el logout local sigue igual
+      await logoutRequest();
+    } catch {
+      // sin red o token ya inválido
+    } finally {
+      // Navegar antes de limpiar la sesión: si el token cae primero, ProtectedRoute
+      // redirige a /login con state.from y el login vuelve a la ruta protegida.
+      navigate("/login", { replace: true });
+      setTimeout(() => {
+        logout();
+        // Limpiar el caché de queries evita que, en un navegador compartido, el
+        // próximo usuario vea datos cacheados del anterior (['notifications'],
+        // ['business','me'], ['chats']) durante el primer render antes del refetch.
+        // El QueryClient vive una sola vez (lib/query-client.ts) y sobrevive al
+        // logout; el camino de 401 lo limpia en api.ts y el botón de logout acá
+        // (issue #175). Va después de logout: antes, las queries montadas se
+        // volverían a pedir con el JWT ya revocado.
+        queryClient.clear();
+      });
+    }
   }
 
   const closeMore = () => setIsMoreOpen(false);

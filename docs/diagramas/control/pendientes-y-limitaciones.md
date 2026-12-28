@@ -11,7 +11,7 @@ Solo cuestiones verificables o pendientes de relevamiento.
 | P-03 | Definir qué diagramas de `../indice-maestro.md` se producen, su tipo y su orden. | Estructura inicial |
 | P-04 | Cobertura pendiente: pruebas de carga y rendimiento planificadas en el issue #40 (abierto), sin pruebas ni mediciones en el repositorio. | D-22 |
 | P-05 | Cobertura pendiente: ninguna prueba ejecuta el backend principal y el Backend IA reales juntos; ambas suites E2E usan stub y pytest simula `_notify_match`. | D-22, D-24 |
-| P-06 | Cobertura pendiente: las 2 pruebas con los pesos reales de YOLO se omiten en CI (`RUN_REAL_MODEL_TESTS`). | D-22 |
+| P-06 | Cobertura pendiente: las 2 pruebas con los pesos reales de los modelos se omiten en CI (`RUN_REAL_MODEL_TESTS`). | D-22 |
 | P-07 | Cobertura pendiente: las pruebas E2E de interfaz solo corren en Chromium. | D-22 |
 | P-08 | Cobertura pendiente: `tools/informe-docx/tests/` no se ejecuta en ningún workflow. | D-22 |
 | P-09 | Cobertura de requerimientos: la relación requerimiento → prueba no se verificó en D-22 a D-24; los porcentajes de cobertura de código no la reemplazan. | D-22 |

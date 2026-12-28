@@ -1,6 +1,6 @@
 """Screens an uploaded image before a report is created.
 
-Downloads the image and asks YOLO whether it shows any animal and whether the
+Downloads the image and asks D-FINE whether it shows any animal and whether the
 pet looks blurry (#212), or returns its embedding to rank similar reports
 (#211). Nothing is persisted.
 """
@@ -73,8 +73,8 @@ def _decode(content: bytes) -> Image.Image:
 
 
 def _decode_and_analyze(content: bytes) -> ImageAnalysis:
-    """CPU-bound: decode the bytes, run YOLO and measure the pet's sharpness. Runs in a worker thread."""
-    # one YOLO pass: detect_and_crop finds an animal under the same criteria as contains_animal
+    """CPU-bound: decode the bytes, run D-FINE and measure the pet's sharpness. Runs in a worker thread."""
+    # one D-FINE pass: detect_and_crop finds an animal under the same criteria as contains_animal
     crop = detect_and_crop(_decode(content))
     if crop is None:
         return ImageAnalysis(has_animal=False, low_quality=False)
@@ -82,7 +82,7 @@ def _decode_and_analyze(content: bytes) -> ImageAnalysis:
 
 
 def _decode_and_embed(content: bytes) -> list[float] | None:
-    # YOLO recorta y DINOv2 embebe
+    # D-FINE recorta y DINOv2 embebe
     crop = detect_and_crop(_decode(content))
     return None if crop is None else generate_embedding(crop)
 
@@ -95,7 +95,7 @@ async def analyze_image(image_url: str) -> ImageAnalysis:
     or exceeds MAX_IMAGE_BYTES.
     """
     content = await _download(image_url)
-    # Off the event loop: decoding and YOLO inference would otherwise block
+    # Off the event loop: decoding and D-FINE inference would otherwise block
     # every other request this service is handling.
     return await asyncio.to_thread(_decode_and_analyze, content)
 

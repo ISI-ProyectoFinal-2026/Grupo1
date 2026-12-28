@@ -17,7 +17,7 @@ El código fuente vive en un monorepo con cuatro paquetes ejecutables y la carpe
 |---|---|---|
 | `frontend/` | React ^19.2.8, Vite ^8.2.0, TypeScript ~6.0.2, Tailwind CSS ^3.4.19, React Router ^6.30.6; TanStack Query ^5.101.4, zustand ^5.0.15, Axios ^1.19.0; Leaflet ^1.9.4 | [ADR-0006](../adr/0006-stack-frontend.md), [ADR-0007](../adr/0007-estado-y-datos-frontend.md), [ADR-0009](../adr/0009-mapas-leaflet-osm-nominatim-postgis.md) |
 | `backend/` | Express ^5.2.1, TypeScript ^5.6.2, Zod ^4.4.3, Prisma ^5.20.0, Socket.IO ^4.8.3 | [ADR-0002](../adr/0002-express-5-typescript-zod.md), [ADR-0004](../adr/0004-prisma-5-orm.md) |
-| `backend-ia/` | FastAPI 0.115.0, ultralytics 8.3.28, open_clip_torch 2.24.0, torch 2.13.0 | [ADR-0005](../adr/0005-fastapi-servicio-ia.md); ADR del pipeline de IA: Pendiente |
+| `backend-ia/` | FastAPI 0.115.0, transformers 5.27.1, timm 1.0.28, torch 2.13.0 | [ADR-0005](../adr/0005-fastapi-servicio-ia.md); [ADR-0021](../adr/0021-modelo-embeddings-dinov2.md), [ADR-0036](../adr/0036-detector-dfine-n.md) |
 | `docker/` | Imagen de PostgreSQL 16 con PostGIS y pgvector | [ADR-0011](../adr/0011-imagen-docker-postgres.md) |
 
 Fuente: `frontend/package.json`, `backend/package.json`, `backend-ia/requirements.txt`.

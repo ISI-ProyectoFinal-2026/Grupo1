@@ -30,7 +30,7 @@
 | Frontend — ImageUploader, ReportForm | Verificado en código | `frontend/src/components/reports/ImageUploader.tsx:71-121`; `frontend/src/components/reports/ReportForm.tsx:100-118` |
 | API Express — uploads, reports | Verificado en código | `backend/src/controllers/uploads.controller.ts:7-34`; `backend/src/services/reports.service.ts:131-188`; `backend/src/services/matching.service.ts:165-195` |
 | Cloudflare R2 — bucket de imágenes | Verificado en código | `backend/src/services/storage.service.ts:63-79` |
-| Backend IA — FastAPI, YOLO | Verificado en código | `backend-ia/app/main.py:131-146`; `backend-ia/app/services/image_analysis_service.py:37-52` |
+| Backend IA — FastAPI, D-FINE-N | Verificado en código | `backend-ia/app/main.py:131-146`; `backend-ia/app/services/image_analysis_service.py:37-52`; detector: `backend-ia/app/ml/pipeline.py:29` (ADR-0036) |
 | PostgreSQL — reports + PostGIS | Verificado en código | `backend/src/services/reports.service.ts:151-183` |
 
 Las relaciones, mensajes y transiciones se verificaron en los sitios de llamada o escritura citados por el elemento de origen.

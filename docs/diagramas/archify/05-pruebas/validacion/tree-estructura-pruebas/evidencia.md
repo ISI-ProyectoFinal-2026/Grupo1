@@ -16,7 +16,7 @@
 | `.github/workflows/ci.yml:1-215` | Jobs `backend`, `frontend`, `e2e-ui`, `backend-ia`; typecheck y lint |
 | `backend/jest.config.js:1-34`, `frontend/vitest.config.ts:8-33` | Herramientas, alcance de cobertura y umbral del 70 % |
 | `frontend/playwright.config.ts:19-79` | Playwright, solo proyecto Chromium, reintentos y servidores |
-| `backend-ia/tests/conftest.py:16-44` | Modelos YOLO y DINOv2 simulados |
+| `backend-ia/tests/conftest.py:16-44` | Modelos D-FINE-N y DINOv2 simulados |
 | `git ls-files` sobre `backend/tests`, `frontend/src`, `frontend/e2e`, `backend-ia/tests`, `tools/*/tests` | Cantidad de archivos por carpeta y categoría |
 | [Corrida CI 41448272798](https://github.com/ISI-ProyectoFinal-2026/Grupo1/actions/runs/41448272798) (commit `f518b9a`, 2026-11-02) | Resultados por job |
 | `.github/workflows/publish-report.yml:40`, `.github/workflows/snyk-security.yml:48-51` | Pruebas de `tools/informe-site` y análisis Snyk |

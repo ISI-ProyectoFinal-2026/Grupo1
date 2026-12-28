@@ -125,4 +125,5 @@ nav:
       - adr/0021-modelo-embeddings-dinov2.md
       - adr/0024-modelo-monetizacion.md
       - adr/0035-herramientas-pruebas-de-performance.md
+      - adr/0036-detector-dfine-n.md
   - Registro: informe/README.md

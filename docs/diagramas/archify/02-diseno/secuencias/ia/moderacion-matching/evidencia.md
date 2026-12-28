@@ -23,7 +23,7 @@
 | Elemento | Estado | Evidencia |
 | --- | --- | --- |
 | API Express — matching.service | Verificado en código | `backend/src/services/matching.service.ts:101-147`; `backend/src/services/matching.service.ts:74-98`; `backend/src/services/matching.service.ts:261-318` |
-| Backend IA — FastAPI, YOLO + DINOv2 | Verificado en código | `backend-ia/app/main.py:112-128`; `backend-ia/app/services/embedding_service.py:24-61`; `backend-ia/app/services/matching_service.py:43-161` |
+| Backend IA — FastAPI, D-FINE-N + DINOv2 | Verificado en código | `backend-ia/app/main.py:112-128`; `backend-ia/app/services/embedding_service.py:24-61`; `backend-ia/app/services/matching_service.py:43-161`; detector: `backend-ia/app/ml/pipeline.py:29` (ADR-0036) |
 | Cloudflare R2 — imagen del reporte | Verificado en código | `backend-ia/app/services/embedding_service.py:31-35` |
 | PostgreSQL — pgvector + PostGIS | Verificado en código | `backend/prisma/schema.prisma:204-242` |
 

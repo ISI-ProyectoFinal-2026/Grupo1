@@ -1,6 +1,6 @@
-"""Pipeline de detección (YOLO) + embedding (DINOv2).
+"""Pipeline de detección (D-FINE) + embedding (DINOv2).
 
-YOLOv8n detecta y recorta la mascota; DINOv2 ViT-B/14 genera el embedding de
+D-FINE-N detecta y recorta la mascota; DINOv2 ViT-B/14 genera el embedding de
 768 dims sobre ese recorte. Los modelos se cargan una sola vez a nivel de
 módulo, no por request.
 
@@ -13,15 +13,20 @@ OpenCLIP B-32 en el 45% y OpenCLIP L-14 en el 57%. CLIP codifica "qué es"
 rasgos finos de la instancia. DINOv2 L/14 no encontró más mascotas y cuesta
 3x más CPU. No cambiar el checkpoint sin volver a medir: la dimensión y la
 escala de similitud dependen de él.
+
+D-FINE-N reemplazó a YOLOv8n por su licencia: el código y los pesos entrenados
+con COCO son Apache 2.0, mientras que Ultralytics exige AGPL-3.0 o una licencia
+comercial. Usar solo los pesos `-coco`: los autores avisan que los entrenados
+con Objects365 pueden tener otras condiciones.
 """
 
 import timm
 import timm.data
 import torch
-import ultralytics
+import transformers
 from PIL import Image
 
-_YOLO_WEIGHTS = "yolov8n.pt"
+_DETECTOR_MODEL_NAME = "ustc-community/dfine-nano-coco"
 _DINO_MODEL_NAME = "vit_base_patch14_dinov2.lvd142m"
 
 # Must match the report_embeddings.embedding column (vector(768)).
@@ -33,6 +38,15 @@ EMBEDDING_DIM = 768
 # count (256 patches at 224px vs 1369 at 518px). Changing it shifts the
 # similarity scale: recalibrate the thresholds in backend/src/config/matching.ts.
 DINO_INPUT_SIZE = 224
+
+# Minimum confidence of a detection. At 0.48 D-FINE-N raises as many false
+# positives as YOLOv8n did at its default 0.25 (39 in 3984 COCO photos without
+# animals): the two confidence scales are not comparable.
+DETECTION_THRESHOLD = 0.48
+
+# Detections smaller than this fraction of the photo are ignored: D-FINE-N reads
+# specks as distant birds (stones in a lake, tests/fixtures/landscape.jpg).
+MIN_IMAGE_AREA = 0.0025
 
 # Detections smaller than this fraction of the biggest animal in the photo are
 # treated as background animals and never chosen as the reported pet.
@@ -59,7 +73,9 @@ _ANIMAL_LABELS = {
     "giraffe",
 }
 
-yolo_model = ultralytics.YOLO(_YOLO_WEIGHTS)
+detector_processor = transformers.RTDetrImageProcessor.from_pretrained(_DETECTOR_MODEL_NAME)
+detector_model = transformers.DFineForObjectDetection.from_pretrained(_DETECTOR_MODEL_NAME)
+detector_model.eval()
 
 dino_model = timm.create_model(_DINO_MODEL_NAME, pretrained=True, num_classes=0, img_size=DINO_INPUT_SIZE)
 dino_model.eval()
@@ -72,8 +88,29 @@ def _area(xyxy: list[float]) -> float:
     return (xyxy[2] - xyxy[0]) * (xyxy[3] - xyxy[1])
 
 
+def _detect_animals(image: Image.Image) -> list[tuple[float, list[float]]]:
+    """Return (confidence, [x1, y1, x2, y2]) for every COCO animal in `image`."""
+    inputs = detector_processor(images=image, return_tensors="pt")
+    with torch.no_grad():
+        outputs = detector_model(**inputs)
+    result = detector_processor.post_process_object_detection(
+        outputs, threshold=DETECTION_THRESHOLD, target_sizes=[(image.height, image.width)]
+    )[0]
+
+    detections = []
+    for score, label, box in zip(result["scores"], result["labels"], result["boxes"], strict=True):
+        if detector_model.config.id2label[int(label)] not in _ANIMAL_LABELS:
+            continue
+        # D-FINE can place a box edge slightly outside the photo; cropping there adds black borders
+        x1, y1, x2, y2 = (float(v) for v in box)
+        xyxy = [max(x1, 0.0), max(y1, 0.0), min(x2, float(image.width)), min(y2, float(image.height))]
+        if _area(xyxy) >= MIN_IMAGE_AREA * image.width * image.height:
+            detections.append((float(score), xyxy))
+    return detections
+
+
 def detect_and_crop(image: Image.Image) -> Image.Image | None:
-    """Corre YOLO sobre `image` y devuelve el recorte de la mascota
+    """Corre D-FINE sobre `image` y devuelve el recorte de la mascota
     principal. Devuelve None si no se detectó ningún animal COCO.
 
     La mascota principal es la detección de mayor confianza entre las que
@@ -82,14 +119,7 @@ def detect_and_crop(image: Image.Image) -> Image.Image | None:
     mascota en primer plano (reporte 3583: "sheep" 0.61 de borde contra
     "dog" 0.37 del perro reportado).
     """
-    detections = []
-    for result in yolo_model(image):
-        if result.boxes is None:
-            continue
-        for box in result.boxes:
-            if yolo_model.names[int(box.cls[0])] in _ANIMAL_LABELS:
-                detections.append((float(box.conf[0]), [float(v) for v in box.xyxy[0]]))
-
+    detections = _detect_animals(image)
     if not detections:
         return None
 
@@ -101,15 +131,8 @@ def detect_and_crop(image: Image.Image) -> Image.Image | None:
 
 
 def contains_animal(image: Image.Image) -> bool:
-    """Return True if YOLO detects at least one COCO animal in `image`."""
-    for result in yolo_model(image):
-        boxes = result.boxes
-        if boxes is None:
-            continue
-        for box in boxes:
-            if yolo_model.names[int(box.cls[0])] in _ANIMAL_LABELS:
-                return True
-    return False
+    """Return True if D-FINE detects at least one COCO animal in `image`."""
+    return bool(_detect_animals(image))
 
 
 def _pad_to_square(image: Image.Image) -> Image.Image:

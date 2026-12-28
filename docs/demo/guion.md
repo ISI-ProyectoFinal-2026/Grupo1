@@ -46,17 +46,17 @@ También quedan cargados un chat entre Bruno y Ana sobre el reporte de Toby, la 
 
 ## 3. Puntajes verificados
 
-Medidos con el Backend IA real (YOLOv8n + DINOv2 ViT-B/14) el 2026-11-24. El seed los vuelve a verificar en cada corrida.
+Medidos con el Backend IA real (D-FINE-N + DINOv2 ViT-B/14) el 2026-12-28. El seed los vuelve a verificar en cada corrida.
 
 | Caso | Reportes | Similitud | Resultado esperado |
 |---|---|---|---|
-| Par de la misma mascota | Toby perdido / perro negro encontrado | 0,695 | Supera 0,63: coincidencia con notificación |
-| Foto del smoke test | Toby perdido / `toby-smoke.jpg` | 0,646 | Supera 0,63 |
-| Negativo | Toby perdido / golden encontrado | -0,067 | No supera 0,45: sin coincidencia |
+| Par de la misma mascota | Toby perdido / perro negro encontrado | 0,686 | Supera 0,63: coincidencia con notificación |
+| Foto del smoke test | Toby perdido / `toby-smoke.jpg` | 0,658 | Supera 0,63 |
+| Negativo | Toby perdido / golden encontrado | -0,066 | No supera 0,45: sin coincidencia |
 
 ## 4. Recorrido en vivo
 
-1. Ingresar como `ana@demo.patitas.local` y abrir "Se perdió Toby": muestra la coincidencia con el perro negro encontrado (70 %), calculada por el modelo.
+1. Ingresar como `ana@demo.patitas.local` y abrir "Se perdió Toby": muestra la coincidencia con el perro negro encontrado (69 %), calculada por el modelo.
 2. Mostrar que el golden encontrado, cerca de Toby, no aparece como coincidencia.
 3. Ingresar como `diego@demo.patitas.local`, crear un reporte "Mascota Encontrada" con `backend/demo-assets/toby-smoke.jpg` y la ubicación actual. En segundos pasa de "Pendiente" a "Publicado" y aparece la coincidencia con Toby (65 %).
 4. Confirmar la coincidencia, abrir el reporte de Toby y usar "Contactar al autor" para abrir el chat.
