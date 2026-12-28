@@ -41,7 +41,7 @@ Las 20 moderadas restantes pertenecen a la cadena de testing (`jest`, `ts-jest` 
 Restantes (requieren upgrade mayor, no aplicado):
 
 - `tailwindcss@3` y transitivas (`braces`, `micromatch`, `fast-glob`, `chokidar`, `postcss-*`): son herramientas de build, no corren en el navegador. Fix: Tailwind 4.
-- `react-router-dom`: open redirect por backslash en `<Link>`/`useNavigate` (moderada). Fix: upgrade mayor.
+- `react-router-dom`: open redirect por backslash en `<Link>`/`useNavigate` (moderada). Fix: upgrade mayor. **Aplicado en #321: `react-router-dom@7.18.7`**
 
 ### Backend IA (Python)
 
@@ -67,7 +67,7 @@ Sin críticas. Escaneo posterior a los fixes de la sección anterior.
 | Paquete | Críticas | Altas | Medias | Detalle |
 |---|---|---|---|---|
 | `backend` | 0 | 1 | 0 | `zod@4.4.3` (consumo de recursos sin límite). Fix: `zod@4.6.6`. **Aplicado en #321: `zod@4.6.7`** (lockfile; `package.json` sin cambios) |
-| `frontend` | 0 | 2 | 2 | `zod@4.4.3` (alta, **aplicado en #321: `zod@4.6.7`**); `react-router@6.30.6` (open redirect, alta; reflexión insegura, media); `leaflet@1.9.4` (XSS, media, sin fix disponible) |
+| `frontend` | 0 | 2 | 2 | `zod@4.4.3` (alta, **aplicado en #321: `zod@4.6.7`**); `react-router@6.30.6` (open redirect, alta; reflexión insegura, media; **aplicado en #321: `react-router-dom@7.18.7`**); `leaflet@1.9.4` (XSS, media, sin fix disponible) |
 
 `zod` no figuraba en `npm audit`: lo detectó solo Snyk.
 
@@ -117,6 +117,12 @@ Revalidación en #321 (2026-11-26):
 - Frontend: Vitest 131/131 archivos, 1393/1393 tests pasados tras el cambio de `zod`.
 - Backend: Jest sin base de datos disponible en el entorno de la revalidación (sin `DATABASE_URL` ni Postgres): 90 suites fallan por `PrismaClientInitializationError`. El resultado completo queda pendiente de una corrida con Postgres.
 
+Revalidación en #321 (2026-12-28), después de integrar `main` con el detector D-FINE-N (ADR-0036):
+
+- Backend IA: `pytest` 80 pasados, 2 omitidos; con `RUN_REAL_MODEL_TESTS=1`, 82 pasados con los modelos reales.
+- Frontend: lint y typecheck sin errores; Vitest 133/133 archivos, 1420/1420 tests pasados.
+- Backend, backup y E2E: los corre el CI del PR.
+
 ## CI
 
 `snyk-security.yml` ahora ejecuta `snyk test --severity-threshold=critical` sobre `backend` y `frontend` sin `|| true`: el pipeline falla si aparece una vulnerabilidad crítica. `snyk code test` (ahora también sobre `frontend` y `backend-ia`) y `snyk monitor` siguen siendo informativos.
@@ -125,6 +131,5 @@ Revalidación en #321 (2026-11-26):
 
 - Verificar HTTPS obligatorio (redirección y HSTS) contra el entorno desplegado.
 - `prisma/seed.ts`: no permitir la contraseña de admin por defecto fuera de desarrollo.
-- `react-router-dom` / `react-router` 6.30.6 (open redirect, alta; reflexión insegura, media): **decisión del equipo**, pendiente. Opciones: upgrade mayor o riesgo aceptado en un ADR. No resuelto en #321.
 - Upgrades mayores pendientes: `tailwindcss` 4, `jest` (20 moderadas de testing), `pytest` 9.x.
 - `leaflet@1.9.4` (XSS, media): sin fix disponible.
