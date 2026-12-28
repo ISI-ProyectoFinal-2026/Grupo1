@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { flushSync } from "react-dom";
 import { Outlet, useNavigate, useLocation, Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useAuthStore } from "@/stores/auth.store";
@@ -44,7 +45,10 @@ function MainLayout() {
     } catch {
       // sin red o token ya inválido
     } finally {
-      logout();
+      // flushSync: ProtectedRoute redirige ya mismo a /login con state.from, y el
+      // navigate de abajo lo pisa sin destino de retorno. Sin esto, react-router 7
+      // aplica la navegación después y el login vuelve a la ruta protegida.
+      flushSync(logout);
       // Limpiar el caché de queries evita que, en un navegador compartido, el
       // próximo usuario vea datos cacheados del anterior (['notifications'],
       // ['business','me'], ['chats']) durante el primer render antes del refetch.
@@ -52,7 +56,7 @@ function MainLayout() {
       // logout; el camino de 401 lo limpia en api.ts y el botón de logout acá
       // (issue #175).
       queryClient.clear();
-      navigate("/login");
+      navigate("/login", { replace: true });
     }
   }
 

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import DeleteAccountDialog from '@/components/account/DeleteAccountDialog'
@@ -108,7 +109,8 @@ function AccountPage() {
       return
     }
     // la cuenta ya no existe: misma limpieza que el cierre de sesión
-    logout()
+    // (flushSync: ver handleLogout en MainLayout)
+    flushSync(logout)
     queryClient.clear()
     navigate('/login', { replace: true, state: { accountDeleted: true } })
   }
