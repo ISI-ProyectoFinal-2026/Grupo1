@@ -22,7 +22,7 @@
 | `backend/src/services/matching.service.ts:101-125`, `backend/src/services/mail/index.ts:29-44`, `backend/src/services/payments/index.ts:7-14`, `backend/src/services/storage.service.ts:41-79`, `:153-173` | Integraciones: Backend IA, correo, pago simulado, R2 |
 | `backend-ia/app/main.py:55-60`, `:112-166` | API FastAPI con `X-Internal-Key` |
 | `backend-ia/app/services/embedding_service.py:24-61`, `image_analysis_service.py:78-97`, `matching_service.py:43-161` | Servicios IA, escritura en PostgreSQL, descarga de imagen y aviso de match |
-| `backend-ia/app/ml/pipeline.py:24-28`, `:62-68`, `backend-ia/app/ml/quality.py:31-32` | Pipeline YOLOv8n + DINOv2 y nitidez |
+| `backend-ia/app/ml/pipeline.py:24-28`, `:62-68`, `backend-ia/app/ml/quality.py:31-32` | Pipeline D-FINE-N + DINOv2 y nitidez (detector: `pipeline.py:29`, ADR-0036) |
 
 ## Verificación por elemento
 

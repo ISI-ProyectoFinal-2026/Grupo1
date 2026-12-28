@@ -35,7 +35,7 @@ services:
       timeout: 3s
       retries: 10
 
-  # Backend IA: pesos de YOLO y DINOv2 incluidos en la imagen, arranca sin red
+  # Backend IA: pesos de D-FINE y DINOv2 incluidos en la imagen, arranca sin red
   backend-ia:
     build: ./backend-ia
     container_name: patitas-backend-ia

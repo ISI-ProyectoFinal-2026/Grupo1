@@ -223,7 +223,7 @@ perf/.venv-ia/Scripts/python -m pip install -r backend-ia/requirements.txt --ext
 node perf/seed/seed.mjs --users=2000 --reports=1000
 # imágenes: servidor estático con /pets/dog.jpg (copia de backend-ia/tests/fixtures/dog.jpg), puerto 8780
 cd <dir con pets/dog.jpg> && python -m http.server 8780 --bind 127.0.0.1
-# Backend IA (desde un directorio vacío: YOLO descarga yolov8n.pt en el cwd; el primer arranque baja los pesos de DINOv2)
+# Backend IA (el primer arranque baja los pesos de D-FINE-N y DINOv2)
 DATABASE_URL=postgresql+asyncpg://patitas:patitas@localhost:5433/patitas_perf INTERNAL_API_KEY=perf-internal-key \
   perf/.venv-ia/Scripts/python -m uvicorn app.main:app --app-dir backend-ia --port 8000
 # backend (en vez de start-env.mjs, que levanta el stub); escribir su PID en perf/results/backend.pid
@@ -237,7 +237,7 @@ K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=perf/results/matching.html k6 run 
 - **Supuesto (decisión pendiente del equipo):** "matching terminado" = el reporte sale de `pending` (`published` o `rejected`). No exige que existan filas en `report_matches`.
 - Métricas (ms), con tag `outcome` (`published`, `rejected`, `timeout`): `matching_duration` (desde la respuesta del POST hasta el primer GET no `pending`) y `matching_duration_total` (desde el inicio del POST). La resolución es de ±0,5 s por el polling. El threshold de SLO-2 (p95 < 5000 ms) se aplica solo a `outcome:published`.
 - Modelo abierto `constant-arrival-rate` a `MATCH_RATE` (default 0,5 it/s, `MATCH_DURATION_S` = 300): baja a propósito para no encolar artificialmente la inferencia en CPU de un único proceso. Otras variables: `MATCH_POLL_S`, `MATCH_PRE_VUS`, `MATCH_MAX_VUS`, `MATCH_IMAGES` (nombres separados por coma), `MATCH_IMAGE_BASE`.
-- El `POST /api/reports` es síncrono con el Backend IA (`/images/analyze`, YOLO) y recién después dispara el embedding; por eso `matching_duration_total` incluye ese tiempo y `matching_duration` no.
+- El `POST /api/reports` es síncrono con el Backend IA (`/images/analyze`, detector D-FINE-N) y recién después dispara el embedding; por eso `matching_duration_total` incluye ese tiempo y `matching_duration` no.
 - Salidas: `matching.summary.json`, `matching.slo.md`, `matching.html`, `matching.resources.csv`.
 
 Limitaciones:

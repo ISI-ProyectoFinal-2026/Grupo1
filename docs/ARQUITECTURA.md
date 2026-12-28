@@ -29,7 +29,7 @@ Plataforma web para reportar y buscar mascotas perdidas/encontradas con **matchi
 │   BACKEND PRINCIPAL  │  │  BACKEND SERVICIO IA    │
 │   (Node.js/Express)  │  │  (Python/FastAPI)       │
 │                      │  │                         │
-│ - Orquestación       │  │ - YOLO (validación)     │
+│ - Orquestación       │  │ - D-FINE-N (validación) │
 │ - CRUD reportes      │  │ - DINOv2 (embeddings)   │
 │ - Geolocalización    │  │ - Búsqueda vectorial    │
 │ - Auth/Users         │  │                         │
@@ -97,7 +97,7 @@ Plataforma web para reportar y buscar mascotas perdidas/encontradas con **matchi
 - **Python** 3.11
 - **FastAPI** 0.115 - Framework web
 - **DINOv2 ViT-B/14** (`timm` 1.0.28, `torch` 2.13) - Embeddings de imágenes ([ADR-0021](adr/0021-modelo-embeddings-dinov2.md))
-- **YOLOv8n** (`ultralytics` 8.3.28) - Detección de mascotas
+- **D-FINE-N** (`transformers` 5.27.1) - Detección de mascotas ([ADR-0036](adr/0036-detector-dfine-n.md))
 - **Pillow** 10.4 / **NumPy** 2.1 - Procesamiento de imágenes y nitidez ([ADR-0023](adr/0023-aviso-calidad-imagen.md))
 - **Pydantic** 2.9 - Validación de datos
 - Sin base de datos: servicio de inferencia sin estado ([ADR-0029](adr/0029-backend-unico-acceso-base-de-datos.md))
@@ -141,7 +141,7 @@ Usuario                 Frontend                 Backend Ppal          R2       
   │                        │<─ 200 OK + ID report ─┤                  │          │           │
   │<─ Confirmación ────────┤                         ├─ Encolar job ───────────────>│           │
   │   (inmediata)          │                         │                  │          │           │
-  │                        │                         │                  │          ├─ YOLO ────>│
+  │                        │                         │                  │          ├─ D-FINE ──>│
   │                        │                         │                  │          │ (validar) │
   │                        │                         │                  │          │<─ OK ─────┤
   │                        │                         │                  │          │           │
@@ -182,12 +182,12 @@ sincrónicamente dentro de esa misma request:
 1. Descargar imagen desde la URL recibida (R2 en producción)
    si no se puede descargar o decodificar: return 422
 
-2. Ejecutar YOLOv8 (yolov8n.pt)
+2. Ejecutar D-FINE-N (ustc-community/dfine-nano-coco vía transformers, ver ADR-0036)
    if not is_pet(image):
      return 200 { "has_animal": false, "embedding": null }
 
 3. Ejecutar DINOv2 ViT-B/14 (vit_base_patch14_dinov2.lvd142m vía timm,
-   entrada 224 px) sobre el recorte de YOLO rellenado a cuadrado
+   entrada 224 px) sobre el recorte de D-FINE-N rellenado a cuadrado
    embedding = generate_embedding(crop)  # vector [768], norma L2 = 1
    (reemplaza a OpenCLIP ViT-B-32 de 512 dims, ver ADR-0021 y
    backend-ia/app/ml/pipeline.py; migración
@@ -731,8 +731,8 @@ interface ImageProcessingJob {
        // Descargar imagen
        const image = await downloadImage(image_url);
        
-       // YOLO validation
-       const isPet = await validateWithYOLO(image);
+       // D-FINE-N validation
+       const isPet = await validateWithDetector(image);
        if (!isPet) {
          await rejectReport(report_id);
          return;
@@ -804,7 +804,7 @@ interface ImageProcessingJob {
      ┌────▼──────────────────────────┐
      │  BACKEND IA (Python/FastAPI)  │
      │  :8000 (interno)              │
-     │  - YOLO validation            │
+     │  - D-FINE-N validation        │
      │  - DINOv2 embeddings          │
      │  - Queue worker               │
      └───────────────────────────────┘
@@ -878,9 +878,9 @@ FRONTEND_URL=https://patitas.app
 PYTHON_ENV=production
 PORT=8000
 
-# YOLO / DINOv2 — nombres de modelo hardcodeados en
+# D-FINE-N / DINOv2 — nombres de modelo hardcodeados en
 # backend-ia/app/ml/pipeline.py (no son variables de entorno):
-# YOLO: yolov8n.pt (nano, se descarga solo vía ultralytics)
+# D-FINE-N: ustc-community/dfine-nano-coco vía transformers (ADR-0036)
 # DINOv2: vit_base_patch14_dinov2.lvd142m vía timm, 224 px, 768 dims (ADR-0021)
 
 # Sin DATABASE_URL: el Backend IA no accede a la base (ADR-0029)
@@ -926,7 +926,7 @@ REDIS_URL=redis://redis:6379
 1. **Setup local:** Docker Compose con todos los servicios
 2. **Base de datos:** Migraciones con Prisma
 3. **Backend Principal:** Estructura base, autenticación
-4. **Backend IA:** Servicio FastAPI con YOLO + OpenCLIP
+4. **Backend IA:** Servicio FastAPI con D-FINE-N + DINOv2
 5. **Frontend:** Layout base y pantalla de reporte
 6. **Integración:** Conectar ambos backends
 7. **Testing:** Tests unitarios y E2E

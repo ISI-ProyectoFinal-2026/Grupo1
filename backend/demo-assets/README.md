@@ -6,13 +6,13 @@ Las fotos se achicaron a 800 px de lado mayor (JPEG calidad 80): el modelo recor
 
 ## Casos de matching
 
-Puntajes medidos con el Backend IA real (YOLOv8n + DINOv2 ViT-B/14) sobre estos mismos archivos:
+Puntajes medidos con el Backend IA real (D-FINE-N + DINOv2 ViT-B/14) sobre estos mismos archivos:
 
 | Caso | Fotos | Similitud | Umbral |
 |---|---|---|---|
-| Par de la misma mascota | `toby-lost.jpg` y `toby-found.jpg` | 0,695 | supera 0,63 (notifica) |
-| Reporte del smoke contra el perdido | `toby-lost.jpg` y `toby-smoke.jpg` | 0,646 | supera 0,63 |
-| Negativo | `toby-lost.jpg` y `golden-found.jpg` | -0,067 | no supera 0,45 (sin coincidencia) |
+| Par de la misma mascota | `toby-lost.jpg` y `toby-found.jpg` | 0,686 | supera 0,63 (notifica) |
+| Reporte del smoke contra el perdido | `toby-lost.jpg` y `toby-smoke.jpg` | 0,658 | supera 0,63 |
+| Negativo | `toby-lost.jpg` y `golden-found.jpg` | -0,066 | no supera 0,45 (sin coincidencia) |
 
 El seed vuelve a verificar el par y el negativo cada vez que corre y termina con error si no se cumplen.
 
