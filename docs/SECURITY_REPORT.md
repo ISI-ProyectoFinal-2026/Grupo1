@@ -121,7 +121,8 @@ Revalidación en #321 (2026-12-28), después de integrar `main` con el detector 
 
 - Backend IA: `pytest` 80 pasados, 2 omitidos; con `RUN_REAL_MODEL_TESTS=1`, 82 pasados con los modelos reales.
 - Frontend: lint y typecheck sin errores; Vitest 133/133 archivos, 1420/1420 tests pasados.
-- Backend, backup y E2E: los corre el CI del PR.
+- E2E (Playwright): 37/37 pasados, incluido F8 (cierre de sesión y 2FA con `react-router-dom` 7).
+- Backend y backup: los corre el CI del PR.
 
 ## CI
 
