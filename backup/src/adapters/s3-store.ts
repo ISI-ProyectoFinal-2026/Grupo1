@@ -49,7 +49,7 @@ export class S3ObjectStore implements ObjectStore {
         new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: token })
       );
       for (const item of page.Contents ?? []) {
-        objects.push({ key: item.Key ?? "", size: item.Size ?? 0, etag: item.ETag ?? "" });
+        objects.push({ key: item.Key ?? "", size: item.Size ?? 0, etag: item.ETag ?? "", lastModified: item.LastModified });
       }
       token = page.IsTruncated ? page.NextContinuationToken : undefined;
     } while (token);
@@ -67,6 +67,10 @@ export class S3ObjectStore implements ObjectStore {
         ContentType: "application/octet-stream",
       })
     );
+  }
+
+  async mark(bucket: string, key: string): Promise<void> {
+    await this.client.send(new PutObjectCommand({ Bucket: bucket, Key: key, Body: "" }));
   }
 
   async download(bucket: string, key: string, filePath: string): Promise<void> {

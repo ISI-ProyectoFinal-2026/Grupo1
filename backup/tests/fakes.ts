@@ -51,11 +51,13 @@ export class FakeStore implements ObjectStore {
   readonly failingCopyKeys = new Set<string>();
   readonly downloads: { bucket: string; key: string; filePath: string }[] = [];
 
+  now = new Date();
+
   constructor(private readonly files?: FakeFiles) {}
 
-  put(bucket: string, key: string, size = 1, etag = `"${key}"`): void {
+  put(bucket: string, key: string, size = 1, etag = `"${key}"`, lastModified?: Date): void {
     if (!this.buckets.has(bucket)) this.buckets.set(bucket, new Map());
-    this.buckets.get(bucket)!.set(key, { key, size, etag });
+    this.buckets.get(bucket)!.set(key, { key, size, etag, lastModified });
   }
 
   keys(bucket: string): string[] {
@@ -74,6 +76,11 @@ export class FakeStore implements ObjectStore {
   async upload(bucket: string, key: string): Promise<void> {
     this.check("upload");
     this.put(bucket, key);
+  }
+
+  async mark(bucket: string, key: string): Promise<void> {
+    this.check("upload");
+    this.put(bucket, key, 0, "", this.now);
   }
 
   async download(bucket: string, key: string, filePath: string): Promise<void> {
