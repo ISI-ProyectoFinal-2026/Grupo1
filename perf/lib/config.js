@@ -6,7 +6,7 @@ export const R2_PUBLIC_URL = __ENV.R2_PUBLIC_URL || 'https://pub-e2e.r2.dev'
 export const APDEX_T_MS = 500
 
 // endpoints etiquetados con el tag name
-export const ENDPOINTS = ['feed', 'detail', 'create', 'matches', 'mine', 'flyer', 'login', 'me']
+export const ENDPOINTS = ['feed', 'detail', 'analyze', 'create', 'matches', 'mine', 'flyer', 'login', 'me']
 
 // percentiles del resumen
 export const SUMMARY_TREND_STATS = ['avg', 'min', 'med', 'max', 'p(50)', 'p(90)', 'p(95)', 'p(99)']

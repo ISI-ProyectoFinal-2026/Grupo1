@@ -68,7 +68,7 @@ K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=perf/results/load.html k6 run -e P
 
 - Modelo cerrado `ramping-vus`: 0→100 (2 min), meseta 5 min; →200 (2 min), meseta 10 min; →500 (3 min), meseta 5 min; →0 (2 min). Total 29 min con `PERF_SCALE=1` (default).
 - `PERF_SCALE` multiplica todas las duraciones. Con `PERF_SCALE=0.25` (corrida reducida): 30 s → 100 VUs, meseta 75 s, 30 s → 200, meseta 150 s, 45 s → 500, meseta 75 s, 30 s → 0 (435 s en total).
-- Mezcla efectiva (flyer 8 % y chat 7 % omitidos: flyer requiere R2 y chat es Socket.IO; los pesos se re-normalizan sobre el 85 % restante): visitante feed+detalle ×2-3 55/85 = 64,7 %, login+mine+matches 15/85 = 17,6 %, login+crear reporte (+3 polls) 10/85 = 11,8 %, login+me 5/85 = 5,9 %.
+- Mezcla efectiva (flyer 8 % y chat 7 % omitidos: flyer requiere R2 y chat es Socket.IO; los pesos se re-normalizan sobre el 85 % restante): visitante feed+detalle ×2-3 55/85 = 64,7 %, login+mine+matches 15/85 = 17,6 %, login+análisis de la foto+crear reporte (+3 polls) 10/85 = 11,8 %, login+me 5/85 = 5,9 %.
 - Think time 3-8 s (`THINK_MIN` / `THINK_MAX`). Un usuario distinto por VU (hace falta `--users` ≥ VUs máximos; 500 VUs → seed con 2000 usuarios).
 - Cada request lleva el tag `step` (`100`, `200`, `500` o `ramp`, según el tiempo transcurrido). Los thresholds de SLO-1/3/4 se aplican solo a `step:200`; SLO-5 (Apdex) se evalúa en el resumen sobre el mismo paso. 100 y 500 VUs son informativos.
 - `matching_duration` (SLO-2) queda "no medido" con el stub de IA (los reportes no salen de `pending`).
@@ -237,7 +237,7 @@ K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=perf/results/matching.html k6 run 
 - **Supuesto (decisión pendiente del equipo):** "matching terminado" = el reporte sale de `pending` (`published` o `rejected`). No exige que existan filas en `report_matches`.
 - Métricas (ms), con tag `outcome` (`published`, `rejected`, `timeout`): `matching_duration` (desde la respuesta del POST hasta el primer GET no `pending`) y `matching_duration_total` (desde el inicio del POST). La resolución es de ±0,5 s por el polling. El threshold de SLO-2 (p95 < 5000 ms) se aplica solo a `outcome:published`.
 - Modelo abierto `constant-arrival-rate` a `MATCH_RATE` (default 0,5 it/s, `MATCH_DURATION_S` = 300): baja a propósito para no encolar artificialmente la inferencia en CPU de un único proceso. Otras variables: `MATCH_POLL_S`, `MATCH_PRE_VUS`, `MATCH_MAX_VUS`, `MATCH_IMAGES` (nombres separados por coma), `MATCH_IMAGE_BASE`.
-- El `POST /api/reports` es síncrono con el Backend IA (`/images/analyze`, detector D-FINE-N) y recién después dispara el embedding; por eso `matching_duration_total` incluye ese tiempo y `matching_duration` no.
+- El `POST /api/reports` es síncrono con el Backend IA (`/images/analyze`, detector D-FINE-N) cuando la foto no pasó antes por `POST /api/uploads/analyze`, como en este flujo, y recién después dispara el embedding; por eso `matching_duration_total` incluye ese tiempo y `matching_duration` no.
 - Salidas: `matching.summary.json`, `matching.slo.md`, `matching.html`, `matching.resources.csv`.
 
 Limitaciones:
@@ -280,4 +280,4 @@ En `perf/results/` (ignorado por git): `<nombre>.summary.json`, `<nombre>.slo.md
 
 - `lib/`: configuración, login, usuarios (`SharedArray`), think time, métricas (`matching_duration`, Apdex), flujos y `handleSummary`.
 - `seed/seed.mjs`: datos. `scripts/start-env.mjs`: entorno.
-- Tags `name`: feed, detail, create, matches, mine, flyer, login, me, notifications (`volume.js`), unread_count (`notifications-polling.js`).
+- Tags `name`: feed, detail, analyze, create, matches, mine, flyer, login, me, notifications (`volume.js`), unread_count (`notifications-polling.js`).

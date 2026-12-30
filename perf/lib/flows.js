@@ -38,16 +38,21 @@ export function myReportsAndMatches(thinkRange) {
   checkStep(matches, 'matches', 200, (b) => Array.isArray(b))
 }
 
-// flujo 3: crear reporte y consultar hasta que salga de pending
+// flujo 3: analizar la foto subida, crear reporte y consultar hasta que salga de pending
 export function createReport(thinkRange, { pollAttempts = 3, pollIntervalS = 1 } = {}) {
   const token = login()
   if (!token) return
+  think(...thinkRange)
+  // URL única por iteración: el backend recuerda las fotos ya aprobadas
+  const imageUrl = `${R2_PUBLIC_URL}/pets/perf-created.jpg?v=${__VU}-${__ITER}`
+  const analyzed = post('analyze', '/api/uploads/analyze', { imageUrl }, token)
+  checkStep(analyzed, 'analyze', 200, (b) => b.hasAnimal !== false)
   think(...thinkRange)
   const body = {
     reportType: Math.random() < 0.5 ? 'lost' : 'found',
     title: `Perf VU${__VU} iter${__ITER}`,
     description: 'Reporte creado por k6',
-    imageUrl: `${R2_PUBLIC_URL}/pets/perf-created.jpg`,
+    imageUrl,
     location: { lat: -34.6 + Math.random() * 0.1, lng: -58.4 + Math.random() * 0.1 },
   }
   const startedAt = Date.now()

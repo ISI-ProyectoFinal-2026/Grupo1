@@ -20,7 +20,7 @@ const THINK = [Number(__ENV.THINK_MIN ?? 0.2), Number(__ENV.THINK_MAX ?? 0.5)]
 const rates = Array.from({ length: STEPS }, (_, i) => START_RATE + i * RATE_STEP)
 const stepTag = (i) => `s${i + 1}`
 const API_ENDPOINTS = ENDPOINTS.filter((e) => e !== 'login')
-const USED_ENDPOINTS = ['feed', 'detail', 'login', 'create']
+const USED_ENDPOINTS = ['feed', 'detail', 'login', 'analyze', 'create']
 
 const started = new Counter('bp_iterations_started')
 
