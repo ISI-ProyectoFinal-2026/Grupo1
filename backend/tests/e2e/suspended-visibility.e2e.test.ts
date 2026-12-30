@@ -129,7 +129,7 @@ describe("E2E: contenido de cuentas suspendidas oculto", () => {
   test("GET /api/reports no lista los reportes del autor suspendido", async () => {
     await expectHiddenWhileSuspended(async () => {
       const res = await request(app).get("/api/reports").query({ zone: ZONE }).set(auth(viewer));
-      return res.status === 200 && res.body.some((r: { id: number }) => r.id === authorReportId);
+      return res.status === 200 && res.body.items.some((r: { id: number }) => r.id === authorReportId);
     });
   });
 

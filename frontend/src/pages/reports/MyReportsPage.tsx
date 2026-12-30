@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import LoadMoreReports from '@/components/reports/LoadMoreReports'
 import MyReportCard from '@/components/reports/MyReportCard'
 import { buttonClasses } from '@/components/ui/buttonClasses'
 import ErrorMessage from '@/components/ui/ErrorMessage'
@@ -39,18 +40,26 @@ export default function MyReportsPage() {
               </div>
             ))}
           </SkeletonGroup>
-        ) : reportsQuery.isError ? (
+        ) : reportsQuery.isError && !reportsQuery.data ? (
           <ErrorMessage message='No se pudieron cargar tus reportes' />
         ) : reportsQuery.data?.length === 0 ? (
           <EmptyState>
             <p className='text-ink-muted'>Todavía no publicaste ningún reporte.</p>
           </EmptyState>
         ) : (
-          <ul className='stagger flex flex-col gap-4'>
-            {reportsQuery.data?.map((report) => (
-              <MyReportCard key={report.id} report={report} />
-            ))}
-          </ul>
+          <>
+            <ul className='stagger flex flex-col gap-4'>
+              {reportsQuery.data?.map((report) => (
+                <MyReportCard key={report.id} report={report} />
+              ))}
+            </ul>
+            <LoadMoreReports
+              hasMore={reportsQuery.hasNextPage}
+              isLoading={reportsQuery.isFetchingNextPage}
+              hasError={reportsQuery.isFetchNextPageError}
+              onLoadMore={() => void reportsQuery.fetchNextPage()}
+            />
+          </>
         )}
       </div>
     </div>

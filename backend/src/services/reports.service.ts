@@ -5,7 +5,14 @@ import * as reportPipelineService from "./report-pipeline.service";
 import { assertImagesHaveAnimals } from "./image-screening.service";
 import { isAuthorSuspended, visibleAuthorSql } from "./account-sanctions/visibility";
 import { activityReset, markWarningsRead } from "./report-inactivity.service";
-import { CreateReportInput, UpdateReportInput, ListReportsQuery } from "../validators/reports.validator";
+import {
+  CreateReportInput,
+  UpdateReportInput,
+  ListReportsQuery,
+  ReportsPageQuery,
+  REPORTS_PAGE_LIMIT,
+} from "../validators/reports.validator";
+import { CursorPage, KeysetCursor, toCursorPage } from "../utils/keyset-cursor";
 
 function isPrismaKnownError(error: unknown, code: string): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
@@ -86,15 +93,25 @@ export const reportColumns = Prisma.sql`
   r.created_at AS "createdAt", r.updated_at AS "updatedAt", r.published_at AS "publishedAt"
 `;
 
-export async function list(filters: ListReportsQuery = {}, viewerId?: number): Promise<ReportDTO[]> {
+// filas posteriores al cursor en el orden pedido (#339)
+function afterCursorSql({ createdAt, id }: KeysetCursor, ascending = false): Prisma.Sql {
+  return ascending
+    ? Prisma.sql`(r.created_at, r.id) > (${createdAt}, ${id})`
+    : Prisma.sql`(r.created_at, r.id) < (${createdAt}, ${id})`;
+}
+
+export async function list(filters: Partial<ListReportsQuery> = {}, viewerId?: number): Promise<CursorPage<ReportDTO>> {
   // pending/rejected/hidden son estados de moderacion: solo el dueño puede listar
   // los propios, un anonimo o un tercero no debe poder scrapearlos pidiendo
   // el status explicito (ver issue #180).
   const isPrivateStatus =
     filters.status === "pending" || filters.status === "rejected" || filters.status === "hidden";
   if (isPrivateStatus && viewerId === undefined) {
-    return [];
+    return { items: [], nextCursor: null };
   }
+
+  const { cursor, limit = REPORTS_PAGE_LIMIT } = filters;
+  const ascending = filters.order === "asc";
 
   const conditions: Prisma.Sql[] = [];
   if (filters.type) conditions.push(Prisma.sql`r.report_type = ${filters.type}::report_type`);
@@ -109,13 +126,16 @@ export async function list(filters: ListReportsQuery = {}, viewerId?: number): P
   if (filters.zone) conditions.push(Prisma.sql`r.location_address ILIKE ${`%${filters.zone}%`}`);
   if (filters.dateFrom) conditions.push(Prisma.sql`r.created_at >= ${filters.dateFrom}`);
   if (filters.dateTo) conditions.push(Prisma.sql`r.created_at <= ${filters.dateTo}`);
-  const where = conditions.length ? Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}` : Prisma.empty;
-  const order = filters.order === "asc" ? Prisma.sql`ASC` : Prisma.sql`DESC`;
+  if (cursor) conditions.push(afterCursorSql(cursor, ascending));
+  const where = Prisma.sql`WHERE ${Prisma.join(conditions, " AND ")}`;
+  const order = ascending ? Prisma.sql`ASC` : Prisma.sql`DESC`;
 
   const rows = await prisma.$queryRaw<ReportRow[]>`
-    SELECT ${reportColumns} FROM reports r LEFT JOIN pets p ON p.id = r.pet_id ${where} ORDER BY r.created_at ${order}
+    SELECT ${reportColumns} FROM reports r LEFT JOIN pets p ON p.id = r.pet_id ${where}
+    ORDER BY r.created_at ${order}, r.id ${order}
+    LIMIT ${limit + 1}
   `;
-  return rows.map(toReportDTO);
+  return toCursorPage(rows.map(toReportDTO), limit);
 }
 
 // agrega hiddenReasons a los reportes ocultos: denuncias del ciclo actual agrupadas por motivo
@@ -142,11 +162,19 @@ async function withHiddenReasons(reports: ReportDTO[]): Promise<ReportDTO[]> {
 }
 
 // "Mis reportes" (#225): todos los estados, solo del dueño
-export async function listOwned(userId: number): Promise<ReportDTO[]> {
+export async function listOwned(
+  userId: number,
+  { limit = REPORTS_PAGE_LIMIT, cursor }: Partial<ReportsPageQuery> = {}
+): Promise<CursorPage<ReportDTO>> {
+  const after = cursor ? Prisma.sql`AND ${afterCursorSql(cursor)}` : Prisma.empty;
   const rows = await prisma.$queryRaw<ReportRow[]>`
-    SELECT ${reportColumns} FROM reports r WHERE r.user_id = ${userId} ORDER BY r.created_at DESC, r.id DESC
+    SELECT ${reportColumns} FROM reports r
+    WHERE r.user_id = ${userId} ${after}
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT ${limit + 1}
   `;
-  return withHiddenReasons(rows.map(toReportDTO));
+  const { items, nextCursor } = toCursorPage(rows.map(toReportDTO), limit);
+  return { items: await withHiddenReasons(items), nextCursor };
 }
 
 export async function getById(id: number): Promise<ReportDTO> {

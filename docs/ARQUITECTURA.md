@@ -564,8 +564,8 @@ Response `201`:
 
 ### Reportes
 ```http
-GET /api/reports?type=lost&status=published&page=1
-GET /api/reports/mine (requiere sesión)
+GET /api/reports?type=lost&status=published&limit=&cursor= (24 por defecto, máx. 100; #339)
+GET /api/reports/mine?limit=&cursor= (requiere sesión; 24 por defecto, máx. 100; #339)
 POST /api/reports
 GET /api/reports/:id
 PUT /api/reports/:id

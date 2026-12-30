@@ -5,6 +5,11 @@ import * as reportsService from "../../src/services/reports.service";
 import * as matchingService from "../../src/services/matching.service";
 import * as reportPipelineService from "../../src/services/report-pipeline.service";
 import { publishReport } from "../helpers/reports";
+import { ListReportsQuery } from "../../src/validators/reports.validator";
+
+// página amplia: la base de tests es compartida (#339)
+const listItems = async (filters: Partial<ListReportsQuery> = {}) =>
+  (await reportsService.list({ limit: 100, ...filters })).items;
 
 describe("reports.service", () => {
   let userId: number;
@@ -101,7 +106,7 @@ describe("reports.service", () => {
 
     expect(report.extraImageUrls).toEqual(extras);
     expect((await reportsService.getById(report.id)).extraImageUrls).toEqual(extras);
-    expect((await reportsService.listOwned(userId)).find((r) => r.id === report.id)?.extraImageUrls).toEqual(extras);
+    expect((await reportsService.listOwned(userId)).items.find((r) => r.id === report.id)?.extraImageUrls).toEqual(extras);
   });
 
   test("create() sin fotos extra devuelve una lista vacía", async () => {
@@ -186,7 +191,7 @@ describe("reports.service", () => {
     const report = await createPublished({ userId, ...baseReportData });
     createdReportIds.push(report.id);
 
-    const reports = await reportsService.list();
+    const reports = await listItems();
     const found = reports.find((r) => r.id === report.id);
     expect(found).toBeDefined();
     expect(found?.location?.lat).toBeCloseTo(-34.6037, 5);
@@ -196,10 +201,10 @@ describe("reports.service", () => {
     const report = await createPublished({ userId, ...baseReportData });
     createdReportIds.push(report.id);
 
-    const reports = await reportsService.list({ type: "found", status: "published" });
+    const reports = await listItems({ type: "found", status: "published" });
     expect(reports.some((r) => r.id === report.id)).toBe(true);
 
-    const lostOnly = await reportsService.list({ type: "lost" });
+    const lostOnly = await listItems({ type: "lost" });
     expect(lostOnly.some((r) => r.id === report.id)).toBe(false);
   });
 
@@ -399,11 +404,11 @@ describe("reports.service", () => {
     createdReportIds.push(resolved.id);
     await reportsService.update(resolved.id, userId, { status: "resolved" });
 
-    const activeFeed = await reportsService.list();
+    const activeFeed = await listItems();
     expect(activeFeed.some((r) => r.id === published.id)).toBe(true);
     expect(activeFeed.some((r) => r.id === resolved.id)).toBe(false);
 
-    const resolvedOnly = await reportsService.list({ status: "resolved" });
+    const resolvedOnly = await listItems({ status: "resolved" });
     expect(resolvedOnly.some((r) => r.id === resolved.id)).toBe(true);
   });
 
@@ -413,7 +418,7 @@ describe("reports.service", () => {
     const poodleReport = await createPublished({ userId, petId: petIdPoodle, ...baseReportData });
     createdReportIds.push(poodleReport.id);
 
-    const reports = await reportsService.list({ breed: "Labrador" });
+    const reports = await listItems({ breed: "Labrador" });
     expect(reports.some((r) => r.id === labradorReport.id)).toBe(true);
     expect(reports.some((r) => r.id === poodleReport.id)).toBe(false);
   });
@@ -422,7 +427,7 @@ describe("reports.service", () => {
     const labradorReport = await createPublished({ userId, petId, ...baseReportData });
     createdReportIds.push(labradorReport.id);
 
-    const reports = await reportsService.list({ breed: "labrador" });
+    const reports = await listItems({ breed: "labrador" });
     expect(reports.some((r) => r.id === labradorReport.id)).toBe(true);
   });
 
@@ -440,7 +445,7 @@ describe("reports.service", () => {
     });
     createdReportIds.push(parqueRivadavia.id);
 
-    const reports = await reportsService.list({ zone: "Plaza de Mayo" });
+    const reports = await listItems({ zone: "Plaza de Mayo" });
     expect(reports.some((r) => r.id === plazaDeMayo.id)).toBe(true);
     expect(reports.some((r) => r.id === parqueRivadavia.id)).toBe(false);
   });
@@ -452,11 +457,11 @@ describe("reports.service", () => {
     createdReportIds.push(old.id);
     await prisma.$executeRaw`UPDATE reports SET created_at = '2020-01-01T00:00:00Z' WHERE id = ${old.id}`;
 
-    const onlyRecent = await reportsService.list({ dateFrom: new Date(Date.now() - 60_000) });
+    const onlyRecent = await listItems({ dateFrom: new Date(Date.now() - 60_000) });
     expect(onlyRecent.some((r) => r.id === recent.id)).toBe(true);
     expect(onlyRecent.some((r) => r.id === old.id)).toBe(false);
 
-    const onlyOld = await reportsService.list({ dateTo: new Date("2020-06-01") });
+    const onlyOld = await listItems({ dateTo: new Date("2020-06-01") });
     expect(onlyOld.some((r) => r.id === old.id)).toBe(true);
     expect(onlyOld.some((r) => r.id === recent.id)).toBe(false);
   });
@@ -476,7 +481,7 @@ describe("reports.service", () => {
 
     await reportsService.close(report.id, userId);
 
-    const feed = await reportsService.list();
+    const feed = await listItems();
     expect(feed.some((r) => r.id === report.id)).toBe(false);
   });
 
@@ -571,18 +576,19 @@ describe("reports.service", () => {
   });
 
   test("list() ordena por fecha, DESC por defecto y ASC cuando se pide", async () => {
-    const first = await createPublished({ userId, ...baseReportData });
+    const zone = `Zona orden ${Date.now()}`;
+    const first = await createPublished({ userId, ...baseReportData, locationAddress: zone });
     createdReportIds.push(first.id);
     await prisma.$executeRaw`UPDATE reports SET created_at = '2021-01-01T00:00:00Z' WHERE id = ${first.id}`;
-    const second = await createPublished({ userId, ...baseReportData });
+    const second = await createPublished({ userId, ...baseReportData, locationAddress: zone });
     createdReportIds.push(second.id);
     await prisma.$executeRaw`UPDATE reports SET created_at = '2022-01-01T00:00:00Z' WHERE id = ${second.id}`;
 
-    const desc = await reportsService.list({ order: "desc" });
+    const desc = await listItems({ zone, order: "desc" });
     const descIds = desc.map((r) => r.id).filter((id) => id === first.id || id === second.id);
     expect(descIds).toEqual([second.id, first.id]);
 
-    const asc = await reportsService.list({ order: "asc" });
+    const asc = await listItems({ zone, order: "asc" });
     const ascIds = asc.map((r) => r.id).filter((id) => id === first.id || id === second.id);
     expect(ascIds).toEqual([first.id, second.id]);
   });

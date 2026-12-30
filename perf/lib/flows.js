@@ -15,8 +15,8 @@ export function login(user = userForVu()) {
 // flujo 1: visitante navega el feed y abre reportes
 export function browseFeed(thinkRange) {
   const feed = get('feed', '/api/reports')
-  checkStep(feed, 'feed', 200, (b) => Array.isArray(b) && b.length > 0)
-  const list = json(feed)
+  checkStep(feed, 'feed', 200, (b) => Array.isArray(b.items) && b.items.length > 0)
+  const list = json(feed)?.items
   const opens = 2 + Math.floor(Math.random() * 2)
   for (let i = 0; i < opens; i++) {
     think(...thinkRange)
@@ -32,7 +32,7 @@ export function myReportsAndMatches(thinkRange) {
   if (!token) return
   think(...thinkRange)
   const mine = get('mine', '/api/reports/mine', token)
-  checkStep(mine, 'mine', 200, (b) => Array.isArray(b))
+  checkStep(mine, 'mine', 200, (b) => Array.isArray(b.items))
   think(...thinkRange)
   const matches = get('matches', `/api/reports/${randomReportId()}/matches`, token)
   checkStep(matches, 'matches', 200, (b) => Array.isArray(b))

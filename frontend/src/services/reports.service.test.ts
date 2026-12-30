@@ -12,6 +12,7 @@ import {
   getInactivityWarning,
   getReport,
   keepReportActive,
+  listMyReports,
   listReports,
   rejectMatch,
   updateReport,
@@ -57,7 +58,7 @@ describe('reports.service listado y detalle', () => {
   })
 
   it('lista sin filtros contra GET /reports', async () => {
-    const listado = [reporte()]
+    const listado = { items: [reporte()], nextCursor: null }
     vi.mocked(api.get).mockResolvedValue(respuesta(listado))
 
     const resultado = await listReports()
@@ -74,6 +75,18 @@ describe('reports.service listado y detalle', () => {
     expect(api.get).toHaveBeenCalledWith('/reports', {
       params: { type: 'found', status: 'published', order: 'asc' },
     })
+  })
+
+  it('suma el cursor a los filtros para pedir la página siguiente (#339)', async () => {
+    vi.mocked(api.get).mockResolvedValue(respuesta({ items: [], nextCursor: null }))
+
+    await listReports({ status: 'published' }, 'abc')
+    await listMyReports('def')
+    await listMyReports()
+
+    expect(api.get).toHaveBeenNthCalledWith(1, '/reports', { params: { status: 'published', cursor: 'abc' } })
+    expect(api.get).toHaveBeenNthCalledWith(2, '/reports/mine', { params: { cursor: 'def' } })
+    expect(api.get).toHaveBeenNthCalledWith(3, '/reports/mine', { params: undefined })
   })
 
   it('trae el detalle desde GET /reports/:id', async () => {

@@ -62,15 +62,15 @@ describe("reportes ocultos por denuncias (#218)", () => {
     test("el feed por defecto no lo incluye", async () => {
       const id = await createReport("hidden");
       const feed = await reportsService.list({}, otherId);
-      expect(feed.map((r) => r.id)).not.toContain(id);
+      expect(feed.items.map((r) => r.id)).not.toContain(id);
     });
 
     test("status=hidden solo lo lista a su dueño; anónimos y terceros reciben []", async () => {
       const id = await createReport("hidden");
 
-      expect(await reportsService.list({ status: "hidden" })).toEqual([]);
-      expect((await reportsService.list({ status: "hidden" }, otherId)).map((r) => r.id)).not.toContain(id);
-      expect((await reportsService.list({ status: "hidden" }, ownerId)).map((r) => r.id)).toContain(id);
+      expect(await reportsService.list({ status: "hidden" })).toEqual({ items: [], nextCursor: null });
+      expect((await reportsService.list({ status: "hidden" }, otherId)).items.map((r) => r.id)).not.toContain(id);
+      expect((await reportsService.list({ status: "hidden" }, ownerId)).items.map((r) => r.id)).toContain(id);
     });
 
     test("GET /api/reports acepta status=hidden", async () => {
@@ -78,11 +78,11 @@ describe("reportes ocultos por denuncias (#218)", () => {
 
       const asOwner = await request(app).get("/api/reports?status=hidden").set("Authorization", `Bearer ${ownerToken}`);
       expect(asOwner.status).toBe(200);
-      expect(asOwner.body.map((r: { id: number }) => r.id)).toContain(id);
+      expect(asOwner.body.items.map((r: { id: number }) => r.id)).toContain(id);
 
       const anonymous = await request(app).get("/api/reports?status=hidden");
       expect(anonymous.status).toBe(200);
-      expect(anonymous.body).toEqual([]);
+      expect(anonymous.body).toEqual({ items: [], nextCursor: null });
     });
 
     test("el mapa (nearby y withinBounds) no lo incluye y sí el publicado", async () => {
@@ -288,7 +288,7 @@ describe("reportes ocultos por denuncias (#218)", () => {
       await addFlag(id, "spam");
       await addFlag(id, "other");
 
-      const owned = (await reportsService.listOwned(ownerId)).find((r) => r.id === id);
+      const owned = (await reportsService.listOwned(ownerId)).items.find((r) => r.id === id);
       const detail = await reportsService.getVisibleById(id, ownerId);
 
       for (const dto of [owned, detail]) {

@@ -10,15 +10,21 @@ import type {
   SimilarReportDTO,
   SimilarReportsQuery,
 } from "@/types/report.types";
+import type { CursorPage } from "@/types/pagination.types";
 
-export async function listReports(filters?: ListReportsQuery): Promise<ReportDTO[]> {
-  const { data } = await api.get<ReportDTO[]>("/reports", { params: filters });
+// más nuevos primero; el cursor pide la página siguiente (#339)
+export async function listReports(filters?: ListReportsQuery, cursor?: string): Promise<CursorPage<ReportDTO>> {
+  const { data } = await api.get<CursorPage<ReportDTO>>("/reports", {
+    params: cursor ? { ...filters, cursor } : filters,
+  });
   return data;
 }
 
 // reportes propios en cualquier estado (#225)
-export async function listMyReports(): Promise<ReportDTO[]> {
-  const { data } = await api.get<ReportDTO[]>("/reports/mine");
+export async function listMyReports(cursor?: string): Promise<CursorPage<ReportDTO>> {
+  const { data } = await api.get<CursorPage<ReportDTO>>("/reports/mine", {
+    params: cursor ? { cursor } : undefined,
+  });
   return data;
 }
 

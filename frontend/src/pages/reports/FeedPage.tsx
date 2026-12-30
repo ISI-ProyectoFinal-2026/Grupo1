@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { listMapReports } from "@/services/geo.service";
 import { listReports } from "@/services/reports.service";
@@ -14,6 +14,7 @@ import { PawPrint } from "@/components/ui/canine";
 import { cn } from "@/lib/cn";
 import { SkeletonGroup } from "@/components/ui/Skeleton";
 import FilterBar from "@/components/reports/FilterBar";
+import LoadMoreReports from "@/components/reports/LoadMoreReports";
 import ReportCard from "@/components/reports/ReportCard";
 import ReportCardSkeleton from "@/components/reports/ReportCardSkeleton";
 import MapView from "@/components/reports/MapView";
@@ -25,12 +26,16 @@ const AD_SLOT_INDEX = 3;
 // espera tras el ultimo movimiento del mapa antes de pedir el area visible
 const MAP_DEBOUNCE_MS = 300;
 
+// espera tras la última tecla en el filtro de zona (#339)
+const ZONE_DEBOUNCE_MS = 300;
+
 export default function FeedPage() {
   // Aviso que deja la pantalla anterior (por ejemplo, al eliminar un reporte).
   const flashMessage = (useLocation().state as { message?: string } | null)?.message;
   const [viewMode, setViewMode] = useState<"list" | "map">("list");
   const [type, setType] = useState<ReportType | "">("");
   const [zone, setZone] = useState("");
+  const debouncedZone = useDebouncedValue(zone, ZONE_DEBOUNCE_MS);
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
 
@@ -40,28 +45,35 @@ export default function FeedPage() {
 
   const filters = {
     type: type || undefined,
-    zone: zone || undefined,
+    zone: debouncedZone || undefined,
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
   };
 
-  const { data: reports = [], isLoading, error } = useQuery({
-    queryKey: ["reports", { type, zone, dateFrom, dateTo }],
-    queryFn: () => listReports({ status: "published", ...filters }),
+  const {
+    data: reports = [],
+    isLoading,
+    isLoadingError,
+    hasNextPage,
+    isFetchingNextPage,
+    isFetchNextPageError,
+    fetchNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["reports", { type, zone: debouncedZone, dateFrom, dateTo }],
+    queryFn: ({ pageParam }) => listReports({ status: "published", ...filters }, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+    select: (data) => data.pages.flatMap((page) => page.items),
     enabled: !isMap,
   });
 
   // el mapa trae solo el area visible; la lista sigue usando /reports
   const { data: mapReports = [], isFetching: isMapFetching, error: mapError } = useQuery({
-    queryKey: ["reports-map", debouncedBounds, { type, zone, dateFrom, dateTo }],
+    queryKey: ["reports-map", debouncedBounds, { type, zone: debouncedZone, dateFrom, dateTo }],
     queryFn: ({ signal }) => listMapReports(debouncedBounds!, filters, signal),
     enabled: isMap && debouncedBounds !== undefined,
     placeholderData: keepPreviousData,
   });
-
-  const sortedReports = [...reports].sort(
-    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-  );
 
   const viewButton = (mode: "list" | "map") =>
     cn(
@@ -156,12 +168,12 @@ export default function FeedPage() {
               ))}
             </div>
           </SkeletonGroup>
-        ) : error ? (
+        ) : isLoadingError ? (
           <ErrorMessage
             message="Error al cargar reportes. Intentá de nuevo."
             className="card p-4"
           />
-        ) : sortedReports.length === 0 ? (
+        ) : reports.length === 0 ? (
           <EmptyState
             action={
               <Link to="/reports/new" className={buttonClasses("secondary", "md")}>
@@ -176,11 +188,12 @@ export default function FeedPage() {
         ) : (
           <>
             <p className="mb-3 text-sm text-ink-muted">
-              <span className="tabular">{sortedReports.length}</span>{" "}
-              {sortedReports.length === 1 ? "reporte" : "reportes"}
+              {hasNextPage && "Mostrando los "}
+              <span className="tabular">{reports.length}</span>{" "}
+              {hasNextPage ? "reportes más recientes" : reports.length === 1 ? "reporte" : "reportes"}
             </p>
             <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {sortedReports.map((report, index) => (
+              {reports.map((report, index) => (
                 <Fragment key={report.id}>
                   {index === AD_SLOT_INDEX && <AdBanner placement="feed" asListItem />}
                   <li
@@ -192,8 +205,14 @@ export default function FeedPage() {
                   </li>
                 </Fragment>
               ))}
-              {sortedReports.length <= AD_SLOT_INDEX && <AdBanner placement="feed" asListItem />}
+              {reports.length <= AD_SLOT_INDEX && <AdBanner placement="feed" asListItem />}
             </ul>
+            <LoadMoreReports
+              hasMore={hasNextPage}
+              isLoading={isFetchingNextPage}
+              hasError={isFetchNextPageError}
+              onLoadMore={() => void fetchNextPage()}
+            />
           </>
         )}
       </div>
