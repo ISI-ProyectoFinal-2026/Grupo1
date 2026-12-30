@@ -1,8 +1,11 @@
-import { HeadObjectCommand, PutObjectCommand } from "@aws-sdk/client-s3";
+import { DeleteObjectsCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand } from "@aws-sdk/client-s3";
 import { AppError } from "../../src/errors/app-error";
 import {
   createPresignedUpload,
+  deleteObjects,
   getObjectMetadata,
+  listObjects,
+  objectKeyFromUrl,
   publicObjectUrl,
   uploadBuffer,
 } from "../../src/services/storage.service";
@@ -198,5 +201,71 @@ describe("storage.service", () => {
 
       await expect(uploadBuffer("flyers/5.png", Buffer.from("x"), "image/png")).rejects.toThrow("R2 caído");
     });
+  });
+
+  describe("objectKeyFromUrl", () => {
+    test.each([
+      ["https://pub-test.r2.dev/pets/a.jpg", "pets/a.jpg"],
+      ["https://pub-test.r2.dev/pets/a.jpg?v=1#x", "pets/a.jpg"],
+      ["https://pub-test.r2.dev/%70ets/a.jpg", "pets/a.jpg"],
+      ["https://pub-test.r2.dev/pets/%E0.jpg", null],
+      ["https://otro.example/pets/a.jpg", null],
+      ["no es una url", null],
+    ])("%s -> %s", (url, key) => {
+      expect(objectKeyFromUrl(url)).toBe(key);
+    });
+
+    test("descuenta la ruta base del bucket, con o sin barra final", () => {
+      for (const base of ["https://cdn.example/fotos", "https://cdn.example/fotos/"]) {
+        process.env.R2_PUBLIC_URL = base;
+        expect(objectKeyFromUrl("https://cdn.example/fotos/pets/a.jpg")).toBe("pets/a.jpg");
+      }
+    });
+  });
+
+  describe("deleteObjects", () => {
+    test("borra en lotes de 1000", async () => {
+      await deleteObjects(Array.from({ length: 1001 }, (_, i) => `pets/${i}.jpg`));
+
+      expect(sendMock).toHaveBeenCalledTimes(2);
+      const [first, second] = sendMock.mock.calls.map(([command]) => command);
+      expect(first).toBeInstanceOf(DeleteObjectsCommand);
+      expect(first.input.Delete.Objects).toHaveLength(1000);
+      expect(second.input).toEqual({
+        Bucket: "test-bucket",
+        Delete: { Objects: [{ Key: "pets/1000.jpg" }], Quiet: true },
+      });
+    });
+
+    test("sin claves no llama a R2", async () => {
+      await deleteObjects([]);
+      expect(sendMock).not.toHaveBeenCalled();
+    });
+
+    test("informa las claves que R2 no pudo borrar", async () => {
+      sendMock.mockResolvedValue({ Errors: [{ Key: "pets/a.jpg", Message: "AccessDenied" }] });
+      await expect(deleteObjects(["pets/a.jpg"])).rejects.toThrow("pets/a.jpg: AccessDenied");
+    });
+  });
+
+  test("listObjects recorre todas las páginas del prefijo", async () => {
+    const lastModified = new Date("2026-12-01T00:00:00Z");
+    sendMock
+      .mockResolvedValueOnce({
+        Contents: [{ Key: "pets/a.jpg", LastModified: lastModified }],
+        IsTruncated: true,
+        NextContinuationToken: "t2",
+      })
+      .mockResolvedValueOnce({ Contents: [{ Key: "pets/b.jpg", LastModified: lastModified }] });
+
+    await expect(listObjects("pets/")).resolves.toEqual([
+      { key: "pets/a.jpg", lastModified },
+      { key: "pets/b.jpg", lastModified },
+    ]);
+
+    const [first, second] = sendMock.mock.calls.map(([command]) => command);
+    expect(first).toBeInstanceOf(ListObjectsV2Command);
+    expect(first.input).toMatchObject({ Bucket: "test-bucket", Prefix: "pets/" });
+    expect(second.input.ContinuationToken).toBe("t2");
   });
 });

@@ -4,12 +4,11 @@ import Button from '@/components/ui/Button'
 import { CameraIcon } from '@/components/ui/icons'
 import { cn } from '@/lib/cn'
 import { NO_SCREENING, screenImage } from '@/lib/screen-image'
+import { uploadImage } from '@/lib/upload-image'
 import { getApiErrorCode } from '@/services/api'
 import {
   ALLOWED_UPLOAD_TYPES,
-  MAX_UPLOAD_BYTES,
-  getPresignedUrl,
-  uploadToR2,
+  MAX_ORIGINAL_BYTES,
   type UploadContentType,
 } from '@/services/uploads.service'
 
@@ -29,21 +28,20 @@ interface Notice {
   code?: string | null
 }
 
-const MAX_SIZE_MB = Math.floor(MAX_UPLOAD_BYTES / 1_000_000)
+const MAX_SIZE_MB = Math.floor(MAX_ORIGINAL_BYTES / 1_000_000)
 
 function validateFile(file: File): string | null {
   if (!ALLOWED_UPLOAD_TYPES.includes(file.type as UploadContentType)) {
     return 'solo se permiten JPG, PNG o WebP'
   }
-  if (file.size > MAX_UPLOAD_BYTES) return `la imagen debe pesar menos de ${MAX_SIZE_MB}MB`
+  if (file.size > MAX_ORIGINAL_BYTES) return `la imagen debe pesar menos de ${MAX_SIZE_MB}MB`
   return null
 }
 
 async function uploadFile(file: File, screenForAnimals: boolean) {
-  const presign = await getPresignedUrl(file.name, file.type as UploadContentType, file.size)
-  await uploadToR2(presign.uploadUrl, file)
-  const screening = screenForAnimals ? await screenImage(presign.publicUrl) : NO_SCREENING
-  return { publicUrl: presign.publicUrl, ...screening }
+  const publicUrl = await uploadImage(file)
+  const screening = screenForAnimals ? await screenImage(publicUrl) : NO_SCREENING
+  return { publicUrl, ...screening }
 }
 
 export default function MultiImageUploader({

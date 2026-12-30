@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { test as base, type Page } from '@playwright/test'
 import * as api from './support/api.ts'
 import { closeDb, deleteUsersByEmail, markEmailVerified } from './support/db.ts'
@@ -60,8 +61,12 @@ export async function dismissLocationConsent(page: Page): Promise<void> {
   )
 }
 
-/** Small valid JPEG-typed file for the photo input (content is irrelevant, R2 is faked). */
-export const E2E_PHOTO = { name: 'e2e-photo.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('e2e-photo') }
+/** Real JPEG (3000x2000, rotated by EXIF, with GPS data): the browser decodes it before uploading. */
+export const E2E_PHOTO = {
+  name: 'e2e-photo.jpg',
+  mimeType: 'image/jpeg',
+  buffer: readFileSync(new URL('./support/photo-with-location.jpg', import.meta.url)),
+}
 
 export const test = base.extend<Fixtures>({
   page: async ({ page }, use) => {

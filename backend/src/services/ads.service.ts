@@ -5,6 +5,7 @@ import { CreateAdInput, UpdateAdInput } from "../validators/ads.validator";
 import { isAuthorSuspended } from "./account-sanctions/visibility";
 import { getEffectivePlan } from "./business-plan";
 import * as businessesService from "./businesses.service";
+import { releaseImages } from "./image-cleanup.service";
 
 // máximo de anuncios activos por comercio (ADR-0024)
 export const MAX_ACTIVE_ADS = 3;
@@ -79,7 +80,9 @@ export async function create(userId: number, data: CreateAdInput): Promise<Ad> {
 export async function update(userId: number, adId: number, data: UpdateAdInput): Promise<Ad> {
   const ad = await getOwnAd(userId, adId);
   assertNotRemoved(ad);
-  return prisma.ad.update({ where: { id: ad.id }, data });
+  const updated = await prisma.ad.update({ where: { id: ad.id }, data });
+  if (updated.imageUrl !== ad.imageUrl) releaseImages({ urls: [ad.imageUrl] });
+  return updated;
 }
 
 export async function setStatus(userId: number, adId: number, status: "ACTIVE" | "PAUSED"): Promise<Ad> {
@@ -100,4 +103,5 @@ export async function setStatus(userId: number, adId: number, status: "ACTIVE" |
 export async function remove(userId: number, adId: number): Promise<void> {
   const ad = await getOwnAd(userId, adId);
   await prisma.ad.delete({ where: { id: ad.id } });
+  releaseImages({ urls: [ad.imageUrl] });
 }

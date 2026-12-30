@@ -5,13 +5,12 @@ import EmailNotVerifiedNotice from '@/components/auth/EmailNotVerifiedNotice'
 import ErrorMessage from '@/components/ui/ErrorMessage'
 import Spinner from '@/components/ui/Spinner'
 import { PaperclipIcon, SendIcon } from '@/components/ui/icons'
+import { uploadImage } from '@/lib/upload-image'
 import { getApiErrorCode } from '@/services/api'
 import { EMAIL_NOT_VERIFIED } from '@/types/auth'
 import {
   ALLOWED_UPLOAD_TYPES,
-  MAX_UPLOAD_BYTES,
-  getPresignedUrl,
-  uploadToR2,
+  MAX_ORIGINAL_BYTES,
   type UploadContentType,
 } from '@/services/uploads.service'
 import MessageBubble from './MessageBubble'
@@ -37,7 +36,7 @@ interface ChatWindowProps {
   onLoadOlder?: () => void
 }
 
-const MAX_UPLOAD_MB = Math.floor(MAX_UPLOAD_BYTES / 1_000_000)
+const MAX_UPLOAD_MB = Math.floor(MAX_ORIGINAL_BYTES / 1_000_000)
 
 const statusLabels: Record<ChatConnectionStatus, string> = {
   connecting: 'Conectando…',
@@ -116,16 +115,15 @@ function ChatWindow({
       setImageError('Solo se permiten imágenes JPG, PNG o WebP')
       return
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.size > MAX_ORIGINAL_BYTES) {
       setImageError(`La imagen debe pesar menos de ${MAX_UPLOAD_MB}MB`)
       return
     }
 
     setIsUploadingImage(true)
     try {
-      const presign = await getPresignedUrl(file.name, file.type as UploadContentType, file.size)
-      await uploadToR2(presign.uploadUrl, file)
-      await onSend({ imageUrl: presign.publicUrl })
+      const imageUrl = await uploadImage(file)
+      await onSend({ imageUrl })
     } catch (err) {
       setImageError(err instanceof Error ? err.message : 'No se pudo enviar la imagen')
       setImageErrorCode(getApiErrorCode(err) ?? null)

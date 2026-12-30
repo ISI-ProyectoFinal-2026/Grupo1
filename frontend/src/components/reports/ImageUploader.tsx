@@ -1,9 +1,7 @@
 import { useId, useState, useRef } from "react";
 import {
   ALLOWED_UPLOAD_TYPES,
-  MAX_UPLOAD_BYTES,
-  getPresignedUrl,
-  uploadToR2,
+  MAX_ORIGINAL_BYTES,
   type UploadContentType,
 } from "@/services/uploads.service";
 import ActionErrorMessage from "@/components/auth/ActionErrorMessage";
@@ -11,6 +9,7 @@ import { CameraIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/cn";
 import { getApiErrorCode } from "@/services/api";
 import { NO_SCREENING, screenImage } from "@/lib/screen-image";
+import { uploadImage } from "@/lib/upload-image";
 
 interface ImageUploaderProps {
   /**
@@ -44,7 +43,7 @@ export default function ImageUploader({
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const MAX_SIZE_MB = Math.floor(MAX_UPLOAD_BYTES / 1_000_000);
+  const MAX_SIZE_MB = Math.floor(MAX_ORIGINAL_BYTES / 1_000_000);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -58,7 +57,7 @@ export default function ImageUploader({
       return;
     }
 
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file.size > MAX_ORIGINAL_BYTES) {
       setError(`La imagen debe pesar menos de ${MAX_SIZE_MB}MB`);
       return;
     }
@@ -69,16 +68,11 @@ export default function ImageUploader({
     setIsLoading(true);
     onUploadingChange?.(true);
     try {
-      const presignData = await getPresignedUrl(
-        file.name,
-        file.type as UploadContentType,
-        file.size
-      );
-      await uploadToR2(presignData.uploadUrl, file);
+      const publicUrl = await uploadImage(file);
       const { rejection, qualityWarning } = screenForAnimals
-        ? await screenImage(presignData.publicUrl)
+        ? await screenImage(publicUrl)
         : NO_SCREENING;
-      onSuccess(presignData.publicUrl, rejection, qualityWarning);
+      onSuccess(publicUrl, rejection, qualityWarning);
       URL.revokeObjectURL(previewUrl);
       setPreview(null);
     } catch (err) {

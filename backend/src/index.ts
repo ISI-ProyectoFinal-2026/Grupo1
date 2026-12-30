@@ -5,6 +5,7 @@ import { initChatSocket } from "./sockets/chat.socket";
 import { startPendingReportsReconciliation } from "./services/matching.service";
 import { startSanctionExpirySweep } from "./services/account-sanctions/sweep";
 import { startInactivitySweep } from "./services/report-inactivity.service";
+import { startImageSweep } from "./services/image-cleanup.service";
 import { assertMonetizationConfig } from "./config/plans";
 import { warnIfAiServiceMissing } from "./config/ai-service";
 import { warnIfRedisMissing } from "./config/redis";
@@ -32,4 +33,6 @@ httpServer.listen(PORT, () => {
   startSanctionExpirySweep();
   // avisos y cierre por inactividad de reportes (#264)
   startInactivitySweep();
+  // limpieza semanal de fotos sin uso (#288), solo con IMAGE_SWEEP_ENABLED=true
+  startImageSweep();
 });

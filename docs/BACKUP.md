@@ -21,7 +21,8 @@ Estructura generada:
 
 <BACKUP_R2_BUCKET>/
 ├── db/patitas-<timestamp>.dump    copia de los dumps, misma retención
-└── images/<clave original>        copia de las imágenes, nunca se borra
+├── images/<clave original>        copia de las imágenes
+└── images-deleted/<clave>         marca vacía por cada imagen borrada en el origen; su fecha inicia el plazo
 ```
 
 Las imágenes no se guardan en la carpeta local: se copian de bucket a bucket dentro de R2.
@@ -42,11 +43,18 @@ La misma regla se aplica a la carpeta local y al prefijo `db/` del bucket de bac
 
 Los días y semanas se cuentan en UTC y solo entre los que tienen dumps: si el servicio estuvo apagado varios días, no se borran de más. Los archivos que no siguen el formato de nombre (por ejemplo, un `.partial` de un dump interrumpido o un archivo copiado a mano) nunca se borran.
 
-Las imágenes **no rotan**: la copia agrega objetos nuevos y vuelve a copiar los que cambiaron de tamaño o ETag, pero **nunca borra nada** bajo `images/`. Una imagen borrada en el origen sigue en el backup; el bucket de backup solo crece (issue #288).
+## Retención de las imágenes
+
+La copia agrega objetos nuevos y vuelve a copiar los que cambiaron de tamaño o ETag. Una imagen borrada en el origen se conserva hasta **30 días** en el backup y después se borra ([ADR-0038](adr/0038-fotos-achicadas-y-borrado.md)):
+
+- La primera ejecución que no la encuentra en el origen deja una marca en `images-deleted/`.
+- Se borra a los 29 días de la marca, porque la marca puede ponerse hasta un día después del borrado.
+- Si la imagen vuelve al origen, la marca se quita y el plazo se anula.
+- Si el listado del origen viene vacío, el paso falla y no marca ni borra nada: es más probable un bucket mal configurado que una aplicación sin imágenes.
 
 ## Comportamiento ante fallas
 
-Cada paso (dump, rotación local, subida, rotación remota, imágenes) es independiente. Si uno falla, el error queda en el log con el nombre del paso y los demás siguen: si R2 no responde, el dump local se genera y se rota igual. El servicio sigue programando las ejecuciones siguientes. Con `run-once`, el proceso termina con código `1` si algún paso falló.
+Cada paso (dump, rotación local, subida, rotación remota, imágenes, imágenes borradas) es independiente. Si uno falla, el error queda en el log con el nombre del paso y los demás siguen: si R2 no responde, el dump local se genera y se rota igual. El servicio sigue programando las ejecuciones siguientes. Con `run-once`, el proceso termina con código `1` si algún paso falló.
 
 Para revisar el log:
 
@@ -172,14 +180,14 @@ docker exec -it patitas-restore psql -U patitas -d patitas_restore
     ORDER BY table_name;
     ```
 
-- [ ] **Imágenes:** en el panel de R2, el prefijo `images/` del bucket de backup contiene las claves del bucket de imágenes.
+- [ ] **Imágenes:** en el panel de R2, el prefijo `images/` del bucket de backup contiene las claves del bucket de imágenes. También puede tener las borradas en los últimos 30 días.
 
 ## Comandos del servicio
 
 | Comando | Qué hace |
 |---|---|
 | `node dist/cli.js` o `daemon` | Valida la configuración y programa el backup diario (comando por defecto del contenedor) |
-| `node dist/cli.js run-once` | Backup completo ahora: dump, rotación local, subida, rotación remota e imágenes |
+| `node dist/cli.js run-once` | Backup completo ahora: dump, rotación local, subida, rotación remota, imágenes e imágenes borradas |
 | `node dist/cli.js restore <dump> --target <url>` | Restaura `<dump>` (ruta local o `r2:db/<archivo>`) en la base `<url>` |
 
 ## Desarrollo

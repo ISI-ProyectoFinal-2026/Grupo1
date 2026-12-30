@@ -9,6 +9,9 @@ export type UploadContentType = "image/jpeg" | "image/png" | "image/webp";
  */
 export const MAX_UPLOAD_BYTES = 10_000_000;
 
+// tope del archivo elegido: se achica antes de subirlo (lib/prepare-image.ts)
+export const MAX_ORIGINAL_BYTES = 30_000_000;
+
 export const ALLOWED_UPLOAD_TYPES: UploadContentType[] = [
   "image/jpeg",
   "image/png",

@@ -5,6 +5,9 @@ import ImageUploader from '@/components/reports/ImageUploader'
 import * as uploadsService from '@/services/uploads.service'
 import { createQueryWrapper } from '@/test/query-wrapper'
 
+// jsdom no decodifica imágenes: se prueba en prepare-image.test.ts y en el E2E F17
+vi.mock('@/lib/prepare-image', () => ({ prepareImage: vi.fn(async (file: File) => file) }))
+
 vi.mock('@/services/uploads.service', async () => {
   const actual = await vi.importActual<typeof import('@/services/uploads.service')>(
     '@/services/uploads.service'

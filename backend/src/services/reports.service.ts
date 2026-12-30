@@ -2,6 +2,7 @@ import { Prisma, ReportType, ReportStatus, ReportFlagReason } from "@prisma/clie
 import { prisma } from "../db/client";
 import { AppError } from "../errors/app-error";
 import * as reportPipelineService from "./report-pipeline.service";
+import { releaseImages } from "./image-cleanup.service";
 import { assertImagesHaveAnimals } from "./image-screening.service";
 import { isAuthorSuspended, visibleAuthorSql } from "./account-sanctions/visibility";
 import { activityReset, markWarningsRead } from "./report-inactivity.service";
@@ -366,6 +367,10 @@ export async function update(id: number, userId: number, data: UpdateReportInput
   });
 
   await markWarningsRead([id]);
+  if (photosChanged) {
+    const kept = [data.imageUrl ?? existing.imageUrl, ...(data.extraImageUrls ?? currentExtras)];
+    releaseImages({ urls: [existing.imageUrl, ...currentExtras].filter((url) => !kept.includes(url)) });
+  }
   const moderatedImageUrl = newImageUrl ?? existing.imageUrl;
   if (photosChanged && moderatedImageUrl) {
     triggerModeration(id, moderatedImageUrl);
@@ -445,6 +450,7 @@ export async function setCustomFlyer(id: number, userId: number, flyerUrl: strin
     await assertEditableLocked(tx, id, false);
     await tx.report.update({ where: { id }, data: { customFlyerUrl: flyerUrl } });
   });
+  if (report.customFlyerUrl !== flyerUrl) releaseImages({ urls: [report.customFlyerUrl] });
   return getById(id);
 }
 
@@ -465,4 +471,5 @@ export async function remove(id: number, userId: number): Promise<void> {
     }
     throw error;
   }
+  releaseImages({ urls: [report.imageUrl, report.customFlyerUrl, ...report.extraImageUrls], reportIds: [id] });
 }
