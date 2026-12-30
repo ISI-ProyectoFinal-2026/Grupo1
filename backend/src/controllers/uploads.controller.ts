@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import * as matchingService from "../services/matching.service";
+import { screenUploadedImage } from "../services/image-screening.service";
 import { LOW_QUALITY_IMAGE_MESSAGE, NO_ANIMAL_DETECTED_MESSAGE } from "../constants/moderation";
 import * as storageService from "../services/storage.service";
 import { analyzeImageSchema, presignUploadSchema } from "../validators/uploads.validator";
@@ -17,7 +17,7 @@ export async function presign(req: Request, res: Response): Promise<void> {
 // `lowQuality` (#212) is only a warning: create()/update() never reject on it.
 export async function analyze(req: Request, res: Response): Promise<void> {
   const { imageUrl } = analyzeImageSchema.parse(req.body);
-  const result = await matchingService.analyzeImage(imageUrl);
+  const result = await screenUploadedImage(imageUrl);
   if (result === "no_animal") {
     res.status(200).json({ hasAnimal: false, message: NO_ANIMAL_DETECTED_MESSAGE, lowQuality: false });
     return;

@@ -683,6 +683,12 @@ POST {AI_SERVICE_URL}/images/analyze
 → 422 si no pudo descargar o decodificar la imagen
 ```
 
+El Backend Ppal recuerda en memoria, durante una hora, las fotos con animal
+confirmado en `POST /api/uploads/analyze` (hasta 5000). Al crear o editar
+reportes y mascotas no las analiza de nuevo. Si la foto no está recordada (otra
+instancia, reinicio, vencimiento, IA no disponible) se analiza como antes. La
+moderación asíncrona de la foto principal no usa este resultado.
+
 Todos los endpoints `POST` del Backend IA exigen la cabecera `X-Internal-Key`.
 
 `POST /api/internal/reports/:report_id/reject` (planteado originalmente

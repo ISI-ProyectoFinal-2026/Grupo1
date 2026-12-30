@@ -38,7 +38,7 @@ for (const l of LEVELS) {
 const TOTAL_S = acc
 
 const API_ENDPOINTS = ENDPOINTS.filter((e) => e !== 'login')
-const USED_ENDPOINTS = ['feed', 'detail', 'login', 'create']
+const USED_ENDPOINTS = ['feed', 'detail', 'login', 'analyze', 'create']
 
 const started = new Counter('stress_iterations_started')
 const t0Gauge = new Gauge('stress_t0_ms')
