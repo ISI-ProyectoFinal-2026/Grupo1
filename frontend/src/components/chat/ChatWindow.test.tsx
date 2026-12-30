@@ -7,8 +7,11 @@ import { getPresignedUrl, uploadToR2 } from '@/services/uploads.service'
 import { createQueryWrapper } from '@/test/query-wrapper'
 import type { ChatConnectionStatus, MessageDTO } from '@/types/chat.types'
 
+// jsdom no decodifica imágenes: se prueba en prepare-image.test.ts y en el E2E F17
+vi.mock('@/lib/prepare-image', () => ({ prepareImage: vi.fn(async (file: File) => file) }))
+
 vi.mock('@/services/uploads.service', async (importOriginal) => {
-  // Se conservan MAX_UPLOAD_BYTES y ALLOWED_UPLOAD_TYPES: son los limites
+  // Se conservan MAX_ORIGINAL_BYTES y ALLOWED_UPLOAD_TYPES: son los limites
   // reales que el componente usa para validar antes de subir.
   const original = await importOriginal<typeof import('@/services/uploads.service')>()
   return { ...original, getPresignedUrl: vi.fn(), uploadToR2: vi.fn() }
@@ -217,16 +220,16 @@ describe('ChatWindow: envio de imagenes', () => {
     expect(getPresignedUrl).not.toHaveBeenCalled()
   })
 
-  it('rechaza una imagen que supera el tope de 10MB', async () => {
+  it('rechaza una imagen que supera el tope de 30MB', async () => {
     const user = userEvent.setup()
     renderWindow()
 
     await user.upload(
       screen.getByLabelText('Adjuntar imagen', { selector: 'input' }),
-      archivo('gigante.jpg', 'image/jpeg', 10_000_001)
+      archivo('gigante.jpg', 'image/jpeg', 30_000_001)
     )
 
-    expect(await screen.findByText('La imagen debe pesar menos de 10MB')).toBeInTheDocument()
+    expect(await screen.findByText('La imagen debe pesar menos de 30MB')).toBeInTheDocument()
     expect(getPresignedUrl).not.toHaveBeenCalled()
   })
 
