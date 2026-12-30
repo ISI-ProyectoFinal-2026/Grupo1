@@ -126,4 +126,5 @@ nav:
       - adr/0024-modelo-monetizacion.md
       - adr/0035-herramientas-pruebas-de-performance.md
       - adr/0036-detector-dfine-n.md
+      - adr/0038-fotos-achicadas-y-borrado.md
   - Registro: informe/README.md

@@ -21,7 +21,7 @@ Script de shell con rclone: menos código, pero la rotación es difícil de test
 
 - El backup solo corre mientras el stack de Docker está levantado.
 - El punto de recuperación (RPO) es de 24 horas.
-- La copia de imágenes nunca propaga borrados: el almacenamiento del bucket de backup solo crece (relacionado con el issue #288).
+- La copia de imágenes conserva 30 días las que se borran en el origen ([ADR-0038](0038-fotos-achicadas-y-borrado.md)).
 
 ## Referencias
 
