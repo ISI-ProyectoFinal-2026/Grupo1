@@ -126,4 +126,5 @@ nav:
       - adr/0024-modelo-monetizacion.md
       - adr/0035-herramientas-pruebas-de-performance.md
       - adr/0036-detector-dfine-n.md
+      - adr/0037-hash-contrasenas-bcrypt-nativo.md
   - Registro: informe/README.md

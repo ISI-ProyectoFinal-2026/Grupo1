@@ -1,5 +1,5 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import type { User } from "@prisma/client";
 import { getMatchingConfig } from "../config/matching";
 import { prisma } from "../db/client";

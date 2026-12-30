@@ -5,9 +5,9 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
-// pg vive en frontend/ (e2e) y bcryptjs en backend/: se resuelven desde ahí
+// pg vive en frontend/ (e2e) y bcrypt en backend/: se resuelven desde ahí
 const pg = createRequire(resolve(root, 'frontend', 'package.json'))('pg')
-const bcrypt = createRequire(resolve(root, 'backend', 'package.json'))('bcryptjs')
+const bcrypt = createRequire(resolve(root, 'backend', 'package.json'))('bcrypt')
 
 // parámetros: flags --users --reports --seed o variables PERF_*
 const flags = Object.fromEntries(

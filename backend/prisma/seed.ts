@@ -1,5 +1,5 @@
 import "dotenv/config";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { prisma } from "../src/db/client";
 
 // Mismo costo que auth.service.ts para que el hash del admin semilla sea
