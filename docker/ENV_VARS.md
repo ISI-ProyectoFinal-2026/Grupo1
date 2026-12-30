@@ -114,6 +114,19 @@ Si se pierde o se cambia la clave, los secretos ya cifrados no se pueden descifr
 
 ---
 
+## `IMAGE_SWEEP_ENABLED` — limpieza de imágenes sin uso (solo `backend/.env`)
+
+Con `true`, el backend borra de R2 cada domingo a las 4 las imágenes que ningún registro usa y que tienen más de 24 horas: fotos rechazadas, subidas sin publicar y borrados que fallaron.
+
+```
+# backend/.env
+IMAGE_SWEEP_ENABLED=true   # solo en producción
+```
+
+**No activarla en desarrollo.** La limpieza compara el bucket con la base propia: si varios integrantes comparten el bucket, borraría las fotos de los demás. El borrado al eliminar o cambiar un reporte, una mascota, un anuncio o una cuenta funciona siempre, sin esta variable.
+
+---
+
 ## Backup — `BACKUP_*` y `SOURCE_IMAGES_BUCKET` (solo `backup/.env`)
 
 El servicio `backup` (perfil `backup` de `docker-compose.yml`) hace el dump diario de la base y la copia incremental de las imágenes. El procedimiento completo, incluida la restauración, está en `docs/BACKUP.md`. Las variables van en `backup/.env` (copiar `backup/.env.example`):

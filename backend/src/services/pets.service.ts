@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db/client";
 import { AppError } from "../errors/app-error";
+import { releaseImages } from "./image-cleanup.service";
 import { assertImagesHaveAnimals } from "./image-screening.service";
 import { CreatePetInput, UpdatePetInput } from "../validators/pets.validator";
 
@@ -51,14 +52,18 @@ export async function update(id: number, userId: number, data: UpdatePetInput) {
     await assertImagesHaveAnimals(data.photoUrls.filter((url) => !pet.photoUrls.includes(url)));
   }
 
+  let updated;
   try {
-    return await prisma.pet.update({ where: { id }, data });
+    updated = await prisma.pet.update({ where: { id }, data });
   } catch (error) {
     if (isPrismaKnownError(error, "P2025")) {
       throw new AppError(404, "Mascota no encontrada");
     }
     throw error;
   }
+  const { photoUrls } = data;
+  if (photoUrls) releaseImages({ urls: pet.photoUrls.filter((url) => !photoUrls.includes(url)) });
+  return updated;
 }
 
 export async function remove(id: number, userId: number) {
@@ -75,4 +80,5 @@ export async function remove(id: number, userId: number) {
     }
     throw error;
   }
+  releaseImages({ urls: pet.photoUrls });
 }

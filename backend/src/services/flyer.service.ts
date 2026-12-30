@@ -2,6 +2,7 @@ import { createHash } from "crypto";
 import path from "path";
 import { GlobalFonts, Image, Path2D, SKRSContext2D, createCanvas, loadImage } from "@napi-rs/canvas";
 import { prisma } from "../db/client";
+import { flyerObjectKey } from "./image-cleanup.service";
 import { ReportDTO, ReportTag } from "./reports.service";
 import * as storageService from "./storage.service";
 
@@ -603,10 +604,6 @@ export function composeFlyer(
   drawFooter(ctx, layout.footer);
 
   return canvas.toBuffer("image/png");
-}
-
-function flyerObjectKey(reportId: number): string {
-  return `flyers/report-${reportId}.png`;
 }
 
 // Subir este número cuando cambie el diseño de composeFlyer, para invalidar

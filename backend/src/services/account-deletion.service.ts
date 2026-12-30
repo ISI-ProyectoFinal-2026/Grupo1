@@ -8,6 +8,7 @@ import { countOtherActiveAdmins } from "./account-sanctions/admins";
 import { sanctionClock } from "./account-sanctions/clock";
 import { applyAccountDeletionEffects } from "./account-sanctions/effects";
 import { getEffectivePlan } from "./business-plan";
+import { collectAccountImages, releaseImages, type ReleasedImages } from "./image-cleanup.service";
 import { verifySecondFactor } from "./two-factor/verify";
 
 type Db = Prisma.TransactionClient;
@@ -47,11 +48,13 @@ async function lockRoleChange(tx: Db): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('role_change'))`;
 }
 
-async function deleteInTx(tx: Db, userId: number): Promise<void> {
+async function deleteInTx(tx: Db, userId: number): Promise<ReleasedImages> {
   await lockRoleChange(tx);
   await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`;
   await assertCanDelete(tx, userId);
+  const images = await collectAccountImages(tx, userId);
   await tx.user.delete({ where: { id: userId } });
+  return images;
 }
 
 // baja propia: contraseña, 2FA si está activo, bloqueos y efectos después del commit
@@ -73,18 +76,20 @@ export async function deleteOwnAccount(userId: number, input: AccountDeleteInput
   // antes del 2FA: un 409 no gasta el código ni suma fallos
   await assertCanDelete(prisma, userId);
 
+  let images: ReleasedImages;
   if (account.twoFactorEnabledAt) {
     // el lock va antes de que el 2FA bloquee la fila, como en changeRole; si no, deadlock
-    await verifySecondFactor(
+    images = await verifySecondFactor(
       userId,
       input.code!,
       { state: "enabled", allowRecovery: true, countFailures: true, beforeCheck: lockRoleChange },
       (tx) => deleteInTx(tx, userId)
     );
   } else {
-    await prisma.$transaction((tx) => deleteInTx(tx, userId));
+    images = await prisma.$transaction((tx) => deleteInTx(tx, userId));
   }
 
   console.info(`[cuentas] cuenta ${userId} eliminada por su titular`);
+  releaseImages(images);
   await applyAccountDeletionEffects({ userId, email: account.email });
 }

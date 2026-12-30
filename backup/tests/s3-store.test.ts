@@ -71,6 +71,17 @@ describe("S3ObjectStore.copy", () => {
   });
 });
 
+describe("S3ObjectStore.mark", () => {
+  it("crea un objeto vacío con la clave indicada", async () => {
+    const { client, sent } = fakeClient(() => ({}));
+
+    await new S3ObjectStore(client).mark("backups", "images-deleted/pets/a.jpg");
+
+    expect(sent[0]).toBeInstanceOf(PutObjectCommand);
+    expect((sent[0] as PutObjectCommand).input).toEqual({ Bucket: "backups", Key: "images-deleted/pets/a.jpg", Body: "" });
+  });
+});
+
 describe("S3ObjectStore.remove", () => {
   it("borra en lotes de 1000 con DeleteObjects", async () => {
     const { client, sent } = fakeClient(() => ({}));

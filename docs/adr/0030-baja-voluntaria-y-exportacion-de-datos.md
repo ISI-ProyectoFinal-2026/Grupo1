@@ -23,7 +23,7 @@ Anonimizar los reportes y los chats en lugar de borrarlos: descartada, porque la
 
 - La persona con la que el usuario chateaba pierde la conversación completa, incluidos sus propios mensajes.
 - El titular de un comercio Premium debe esperar al vencimiento del plan para eliminar la cuenta; la baja también se rechaza con una sanción en curso o si se trata del último administrador.
-- Quedan fuera de alcance el borrado de las imágenes en R2 (#288) y la purga de los backups antes de su rotación.
+- Las imágenes de la cuenta se borran del almacenamiento y quedan hasta 30 días más en la copia de seguridad ([ADR-0038](0038-fotos-achicadas-y-borrado.md)). Queda fuera de alcance la purga de los backups antes de su rotación.
 
 ## Referencias
 

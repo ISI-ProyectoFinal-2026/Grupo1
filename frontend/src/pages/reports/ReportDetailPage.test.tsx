@@ -15,6 +15,9 @@ import type { AuthUser } from '@/types/auth'
 
 vi.mock('@/services/reports.service')
 vi.mock('@/services/chats.service')
+// jsdom no decodifica imágenes: se prueba en prepare-image.test.ts y en el E2E F17
+vi.mock('@/lib/prepare-image', () => ({ prepareImage: vi.fn(async (file: File) => file) }))
+
 vi.mock('@/services/uploads.service', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/services/uploads.service')>()
   return { ...original, getPresignedUrl: vi.fn(), uploadToR2: vi.fn() }

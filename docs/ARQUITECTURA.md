@@ -549,6 +549,8 @@ POST /api/uploads/analyze   { imageUrl } → { hasAnimal, lowQuality } (consulta
 ```
 El backend no recibe los bytes de la imagen: genera una URL PUT firmada (expira a los 5 min) para que el frontend suba directo a R2, y el frontend le pasa la URL final al backend recién en el `POST /pets` o `POST /reports` correspondiente.
 
+Antes de subirla, el frontend rehace la foto (JPEG, lado mayor de hasta 2048 px, sin datos ocultos). Al eliminar o cambiar el registro que la usa, el backend borra el archivo de R2 si ningún otro lo referencia ([ADR-0038](adr/0038-fotos-achicadas-y-borrado.md)).
+
 Request:
 ```json
 { "fileName": "foto.png", "contentType": "image/png" }

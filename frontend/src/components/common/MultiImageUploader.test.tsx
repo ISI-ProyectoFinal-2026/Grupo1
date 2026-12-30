@@ -5,6 +5,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MultiImageUploader from '@/components/common/MultiImageUploader'
 import * as uploadsService from '@/services/uploads.service'
 
+// jsdom no decodifica imágenes: se prueba en prepare-image.test.ts y en el E2E F17
+vi.mock('@/lib/prepare-image', () => ({ prepareImage: vi.fn(async (file: File) => file) }))
+
 vi.mock('@/services/uploads.service', async () => {
   const actual = await vi.importActual<typeof import('@/services/uploads.service')>(
     '@/services/uploads.service'
@@ -136,11 +139,11 @@ describe('MultiImageUploader: errores por archivo', () => {
     const user = userEvent.setup()
     render(<Harness />)
     const pesado = makeFile('grande.jpg')
-    Object.defineProperty(pesado, 'size', { value: uploadsService.MAX_UPLOAD_BYTES + 1 })
+    Object.defineProperty(pesado, 'size', { value: uploadsService.MAX_ORIGINAL_BYTES + 1 })
 
     await user.upload(fileInput(), [pesado])
 
-    expect(await screen.findByText('grande.jpg: la imagen debe pesar menos de 10MB')).toBeInTheDocument()
+    expect(await screen.findByText('grande.jpg: la imagen debe pesar menos de 30MB')).toBeInTheDocument()
     expect(uploadsService.getPresignedUrl).not.toHaveBeenCalled()
   })
 

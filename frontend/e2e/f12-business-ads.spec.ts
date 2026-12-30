@@ -1,4 +1,4 @@
-import { expect, loginAs, test } from './fixtures.ts'
+import { E2E_PHOTO, expect, loginAs, test } from './fixtures.ts'
 import * as api from './support/api.ts'
 
 test('F12: a Premium business edits its public profile, publishes an ad and reads its metrics', async ({ page, users }) => {
@@ -21,11 +21,7 @@ test('F12: a Premium business edits its public profile, publishes an ad and read
   await page.getByRole('button', { name: 'Nuevo anuncio' }).click()
   await page.getByLabel('Título').fill('Baño y corte -20%')
   await page.getByLabel('Texto').fill('Turnos de lunes a sábado.')
-  await page.locator('input[type="file"]').setInputFiles({
-    name: 'ad.jpg',
-    mimeType: 'image/jpeg',
-    buffer: Buffer.from('e2e-ad'),
-  })
+  await page.locator('input[type="file"]').setInputFiles(E2E_PHOTO)
   await page.getByLabel('Radio de alcance (km)').fill('12')
   await page.getByRole('button', { name: 'Publicar anuncio' }).click()
 

@@ -1,6 +1,7 @@
 import { runBackup } from "../src/backup-job";
 import type { BackupConfig } from "../src/config";
 import { dumpFileName } from "../src/dump-name";
+import { DELETED_PREFIX, IMAGES_PREFIX } from "../src/images";
 import { FakeDb, FakeFiles, FakeStore, MemoryLogger } from "./fakes";
 
 const NOW = new Date("2026-11-15T06:00:00Z");
@@ -75,7 +76,7 @@ describe("runBackup", () => {
     expect(keys).toContain("images/pets/a.jpg");
   });
 
-  it("copia incrementalmente las imágenes a images/ sin borrar nada", async () => {
+  it("copia incrementalmente las imágenes a images/ sin borrar las que faltan en el origen", async () => {
     const { deps, store } = setup();
     store.put("imagenes", "pets/nueva.jpg", 5);
     store.put("imagenes", "pets/igual.jpg", 5);
@@ -148,6 +149,81 @@ describe("runBackup", () => {
     expect(report.steps.find((step) => step.name === "images")).toMatchObject({
       ok: false,
       detail: expect.stringContaining("1 fallidas"),
+    });
+  });
+
+  describe("imágenes borradas en el origen", () => {
+    const DAY = 86400000;
+    const borrada = "pets/borrada.jpg";
+    const copia = IMAGES_PREFIX + borrada;
+    const marca = DELETED_PREFIX + borrada;
+
+    // el origen conserva otra imagen
+    function setupDeleted() {
+      const context = setup();
+      context.store.put("imagenes", "pets/vigente.jpg");
+      context.store.put("backups", copia);
+      return context;
+    }
+
+    const runAt = (deps: ReturnType<typeof setup>["deps"], store: FakeStore, days: number) => {
+      store.now = new Date(NOW.getTime() + days * DAY);
+      return runBackup(deps, config, store.now);
+    };
+
+    it("conserva la copia y la borra antes de superar los 30 días", async () => {
+      const { deps, store } = setupDeleted();
+
+      await runAt(deps, store, 0);
+      expect(store.keys("backups")).toEqual(expect.arrayContaining([copia, marca]));
+
+      await runAt(deps, store, 28);
+      expect(store.keys("backups")).toEqual(expect.arrayContaining([copia, marca]));
+
+      await runAt(deps, store, 29);
+      const keys = store.keys("backups");
+      expect(keys).not.toContain(copia);
+      expect(keys).not.toContain(marca);
+      expect(keys).toContain("images/pets/vigente.jpg");
+    });
+
+    it("una ejecución unos segundos antes de la hora no atrasa el vencimiento un día", async () => {
+      const { deps, store } = setupDeleted();
+      await runAt(deps, store, 0);
+      await runAt(deps, store, 29 - 5 / 86400);
+      expect(store.keys("backups")).not.toContain(copia);
+    });
+
+    it("si la imagen vuelve al origen, quita la marca y reinicia el plazo", async () => {
+      const { deps, store } = setupDeleted();
+      await runAt(deps, store, 0);
+      store.put("imagenes", borrada);
+      await runAt(deps, store, 40);
+      expect(store.keys("backups")).toContain(copia);
+      expect(store.keys("backups")).not.toContain(marca);
+    });
+
+    it("con el origen vacío no marca ni borra, y el paso falla", async () => {
+      const { deps, store } = setup();
+      store.put("backups", copia);
+      store.put("backups", marca, 0, "", new Date(NOW.getTime() - 60 * DAY));
+
+      const report = await runBackup(deps, config, NOW);
+
+      expect(store.keys("backups")).toEqual(expect.arrayContaining([copia, marca]));
+      expect(report.steps.find((step) => step.name === "deleted-images")).toMatchObject({
+        ok: false,
+        detail: expect.stringContaining("vacío"),
+      });
+    });
+
+    it("si falla el borrado, conserva la marca para reintentar", async () => {
+      const { deps, store } = setupDeleted();
+      await runAt(deps, store, 0);
+      store.failing.add("remove");
+      const report = await runAt(deps, store, 30);
+      expect(report.ok).toBe(false);
+      expect(store.keys("backups")).toEqual(expect.arrayContaining([copia, marca]));
     });
   });
 });

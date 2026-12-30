@@ -53,6 +53,7 @@ Cada decisión de arquitectura o tecnología del proyecto tiene un ADR corto en 
 | [ADR-0035](0035-herramientas-pruebas-de-performance.md) | Herramientas de las pruebas de performance con k6, Lighthouse CI y un muestreador propio | Aceptada | Franco Marín | — | — |
 | [ADR-0036](0036-detector-dfine-n.md) | D-FINE-N como detector de animales, en reemplazo de YOLOv8n | Aceptada | Matías Alvarado | — | — |
 | [ADR-0037](0037-hash-contrasenas-bcrypt-nativo.md) | Hash de contraseñas con bcrypt nativo, en reemplazo de bcryptjs | Pendiente | Matías Alvarado | — | — |
+| [ADR-0038](0038-fotos-achicadas-y-borrado.md) | Fotos sin ubicación, más livianas y con borrado definitivo | Aceptada | Matías Alvarado | — | — |
 
 ## Pendientes
 

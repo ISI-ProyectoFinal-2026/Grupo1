@@ -1,7 +1,7 @@
 import path from "path";
 import type { BackupConfig } from "./config";
 import { dumpFileName } from "./dump-name";
-import { IMAGES_PREFIX, selectImagesToCopy } from "./images";
+import { DELETED_PREFIX, IMAGES_PREFIX, planDeletedImages, selectImagesToCopy } from "./images";
 import type { DatabaseTool, LocalFiles, Logger, ObjectStore } from "./ports";
 import { planRetention } from "./retention";
 
@@ -15,7 +15,7 @@ export interface BackupDeps {
 }
 
 export interface StepResult {
-  name: "dump" | "local-rotation" | "upload" | "remote-rotation" | "images";
+  name: "dump" | "local-rotation" | "upload" | "remote-rotation" | "images" | "deleted-images";
   ok: boolean;
   detail?: string;
 }
@@ -85,6 +85,29 @@ async function copyImages(deps: BackupDeps, config: BackupConfig): Promise<strin
   return detail;
 }
 
+// conserva 30 días la copia de cada imagen borrada en el origen
+async function expireDeletedImages(deps: BackupDeps, config: BackupConfig, now: Date): Promise<string> {
+  const { bucket } = config.r2;
+  const [source, backup, marks] = await Promise.all([
+    deps.store.list(config.sourceImagesBucket),
+    deps.store.list(bucket, IMAGES_PREFIX),
+    deps.store.list(bucket, DELETED_PREFIX),
+  ]);
+  // un origen vacío suele ser un bucket mal configurado: no se vence nada
+  if (source.length === 0 && backup.length > 0) {
+    throw new Error("el bucket de imágenes está vacío: no se marca ni se borra ninguna copia");
+  }
+
+  const plan = planDeletedImages(source, backup, marks, now);
+  for (const key of plan.mark) {
+    await deps.store.mark(bucket, DELETED_PREFIX + key);
+  }
+  // primero la imagen: si falla, la marca queda y se reintenta al día siguiente
+  await deps.store.remove(bucket, plan.expire.map((key) => IMAGES_PREFIX + key));
+  await deps.store.remove(bucket, [...plan.expire, ...plan.unmark].map((key) => DELETED_PREFIX + key));
+  return `${plan.mark.length} marcadas, ${plan.expire.length} vencidas y borradas`;
+}
+
 // cada paso es independiente: un fallo se registra y no frena a los demás
 export async function runBackup(
   deps: BackupDeps,
@@ -121,6 +144,7 @@ export async function runBackup(
   });
   await step("remote-rotation", () => rotateRemote(deps, config));
   await step("images", () => copyImages(deps, config));
+  await step("deleted-images", () => expireDeletedImages(deps, config, now));
 
   return { ok: steps.every((result) => result.ok), dumpFile, steps };
 }

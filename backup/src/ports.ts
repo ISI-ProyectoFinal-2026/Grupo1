@@ -9,12 +9,15 @@ export interface StoredObject {
   key: string;
   size: number;
   etag: string;
+  lastModified?: Date;
 }
 
 export interface ObjectStore {
   list(bucket: string, prefix?: string): Promise<StoredObject[]>;
   upload(bucket: string, key: string, filePath: string): Promise<void>;
   download(bucket: string, key: string, filePath: string): Promise<void>;
+  // objeto vacío: solo importan su clave y su fecha
+  mark(bucket: string, key: string): Promise<void>;
   copy(sourceBucket: string, sourceKey: string, destBucket: string, destKey: string): Promise<void>;
   remove(bucket: string, keys: string[]): Promise<void>;
 }
