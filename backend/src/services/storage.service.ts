@@ -1,5 +1,12 @@
 import { randomUUID } from "crypto";
-import { HeadObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectsCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+  type ListObjectsV2CommandOutput,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { AppError } from "../errors/app-error";
 import type { PresignUploadInput } from "../validators/uploads.validator";
@@ -20,6 +27,14 @@ const REQUIRED_R2_VARS = [
   "R2_SECRET_ACCESS_KEY",
 ] as const;
 
+function missingR2Vars(env: NodeJS.ProcessEnv): string[] {
+  return REQUIRED_R2_VARS.filter((name) => !env[name]);
+}
+
+export function isR2Configured(env: NodeJS.ProcessEnv = process.env): boolean {
+  return missingR2Vars(env).length === 0;
+}
+
 /**
  * Sin esta guarda, un .env sin las claves de R2 llega hasta el SDK de AWS y
  * revienta con "No value provided for input HTTP label: Bucket", un 500 mudo
@@ -28,7 +43,7 @@ const REQUIRED_R2_VARS = [
  * donde todavía no se configuró el bucket.
  */
 export function assertR2Configured(env: NodeJS.ProcessEnv = process.env): void {
-  const missing = REQUIRED_R2_VARS.filter((name) => !env[name]);
+  const missing = missingR2Vars(env);
   if (missing.length > 0) {
     throw new AppError(
       503,
@@ -117,6 +132,63 @@ export function normalizeR2PublicUrl(url: string): string | null {
   } catch {
     return null;
   }
+}
+
+// clave del objeto a partir de su URL pública; null si no es del bucket
+export function objectKeyFromUrl(url: string): string | null {
+  const normalized = normalizeR2PublicUrl(url);
+  if (!normalized) return null;
+  const basePath = new URL(process.env.R2_PUBLIC_URL as string).pathname.replace(/\/$/, "");
+  try {
+    return decodeURIComponent(new URL(normalized).pathname.slice(basePath.length + 1));
+  } catch {
+    return null;
+  }
+}
+
+// límite de DeleteObjects por pedido
+const DELETE_BATCH = 1000;
+
+// borra objetos por clave; una clave inexistente no es un error
+export async function deleteObjects(keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  assertR2Configured();
+  const client = getS3Client();
+  const failed: string[] = [];
+  for (let i = 0; i < keys.length; i += DELETE_BATCH) {
+    const result = await client.send(
+      new DeleteObjectsCommand({
+        Bucket: process.env.R2_BUCKET_NAME,
+        Delete: { Objects: keys.slice(i, i + DELETE_BATCH).map((Key) => ({ Key })), Quiet: true },
+      })
+    );
+    failed.push(...(result.Errors ?? []).map((error) => `${error.Key}: ${error.Message ?? error.Code}`));
+  }
+  if (failed.length > 0) {
+    throw new Error(`R2 no pudo borrar: ${failed.join("; ")}`);
+  }
+}
+
+export interface StoredObject {
+  key: string;
+  lastModified: Date;
+}
+
+export async function listObjects(prefix: string): Promise<StoredObject[]> {
+  assertR2Configured();
+  const client = getS3Client();
+  const objects: StoredObject[] = [];
+  let token: string | undefined;
+  do {
+    const page: ListObjectsV2CommandOutput = await client.send(
+      new ListObjectsV2Command({ Bucket: process.env.R2_BUCKET_NAME, Prefix: prefix, ContinuationToken: token })
+    );
+    for (const item of page.Contents ?? []) {
+      if (item.Key && item.LastModified) objects.push({ key: item.Key, lastModified: item.LastModified });
+    }
+    token = page.IsTruncated ? page.NextContinuationToken : undefined;
+  } while (token);
+  return objects;
 }
 
 function isNotFoundError(error: unknown): boolean {

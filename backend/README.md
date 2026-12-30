@@ -26,6 +26,7 @@ cp .env.example .env
 | `MAIL_FROM` | no | Remitente que ven los usuarios (default `PATITAS <no-reply@patitas.local>`) |
 | `TWO_FACTOR_ENCRYPTION_KEY` | en producción | Clave de 32 bytes que cifra los secretos del segundo factor (2FA). Obligatoria en producción. Generarla con `openssl rand -base64 32`. Fuera de producción, si falta, se deriva de `JWT_SECRET` |
 | `R2_*` | no | Upload de imágenes. Si faltan, `POST /api/uploads/presign` responde `503` diciendo cuál falta |
+| `IMAGE_SWEEP_ENABLED` | no | `true` activa la limpieza semanal (domingos a las 4) de imágenes sin uso en R2. **Solo en producción**: compara el bucket con la base propia, así que con un bucket compartido borraría las fotos de las demás bases |
 
 ### Emails (verificación de cuenta y recuperación de contraseña)
 

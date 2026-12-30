@@ -17,6 +17,7 @@ import {
   applySanctionEffects,
 } from "./account-sanctions/effects";
 import { canDecide, countBySeverity, isRecidivism, planConfirmation } from "./account-sanctions/policy";
+import { collectAccountImages, releaseImages, type ReleasedImages } from "./image-cleanup.service";
 
 // caso de la cola: nunca incluye denunciantes ni ids de denuncias (id = id de la sanción)
 export interface SanctionQueueItem {
@@ -77,7 +78,7 @@ const isDecidable = (s: Pick<AccountSanction, "status" | "kind">) =>
 type Action = "confirm" | "revert";
 
 type DecisionOutcome =
-  | { type: "deleted"; userId: number; email: string }
+  | { type: "deleted"; userId: number; email: string; images: ReleasedImages }
   | { type: "updated"; updated: AccountSanction; wasPending: boolean };
 
 async function decide(actorId: number, sanctionId: number, action: Action, reason: string): Promise<SanctionDecisionResult> {
@@ -106,9 +107,10 @@ async function decide(actorId: number, sanctionId: number, action: Action, reaso
       const plan = planConfirmation(sanction, now);
       if (plan.action === "delete_account") {
         // baja definitiva: la cascada borra la sanción, su historial y todos los datos de la cuenta
+        const images = await collectAccountImages(tx, sanction.userId);
         await tx.user.delete({ where: { id: sanction.userId } });
         console.info(`[sanciones] cuenta ${sanction.userId} eliminada por el usuario ${actorId} (caso ${sanctionId})`);
-        return { type: "deleted", userId: sanction.userId, email: sanction.user.email };
+        return { type: "deleted", userId: sanction.userId, email: sanction.user.email, images };
       }
       data = { ...plan.decision, ...(wasPending ? { startsAt: now } : {}) };
       eventType = "confirmed";
@@ -135,6 +137,7 @@ async function decide(actorId: number, sanctionId: number, action: Action, reaso
   });
 
   if (outcome.type === "deleted") {
+    releaseImages(outcome.images);
     await applyAccountDeletionEffects(outcome);
     return { id: sanctionId, accountDeleted: true };
   }
