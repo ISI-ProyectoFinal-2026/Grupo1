@@ -1,13 +1,14 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FeedPage from '@/pages/reports/FeedPage'
 import * as geoService from '@/services/geo.service'
 import * as reportsService from '@/services/reports.service'
 import * as adsService from '@/services/ads.service'
 import { moveMapTo, resetLeafletMock } from '@/test/react-leaflet-mock'
 import { createQueryWrapper } from '@/test/query-wrapper'
+import type { CursorPage } from '@/types/pagination.types'
 import type { ReportDTO } from '@/types/report.types'
 
 vi.mock('@/services/reports.service')
@@ -46,6 +47,10 @@ function reporte(overrides: Partial<ReportDTO> = {}): ReportDTO {
   }
 }
 
+function pagina(items: ReportDTO[], nextCursor: string | null = null): CursorPage<ReportDTO> {
+  return { items, nextCursor }
+}
+
 function renderPage() {
   const { Wrapper } = createQueryWrapper()
   return render(
@@ -60,16 +65,14 @@ function renderPage() {
 beforeEach(() => {
   vi.clearAllMocks()
   resetLeafletMock()
-  vi.mocked(reportsService.listReports).mockResolvedValue([reporte()])
+  vi.mocked(reportsService.listReports).mockResolvedValue(pagina([reporte()]))
   vi.mocked(geoService.listMapReports).mockResolvedValue([])
   vi.mocked(adsService.getAdFor).mockResolvedValue(null)
 })
 
 describe('FeedPage: publicidad', () => {
   it('intercala el banner después de las primeras tarjetas', async () => {
-    vi.mocked(reportsService.listReports).mockResolvedValue(
-      [1, 2, 3, 4, 5].map((id) => reporte({ id, title: `Reporte ${id}`, createdAt: `2026-09-1${9 - id}T10:00:00.000Z` }))
-    )
+    vi.mocked(reportsService.listReports).mockResolvedValue(pagina([1, 2, 3, 4, 5].map((id) => reporte({ id, title: `Reporte ${id}`, createdAt: `2026-09-1${9 - id}T10:00:00.000Z` }))))
     vi.mocked(adsService.getAdFor).mockResolvedValue({
       id: 7,
       title: 'Baño y corte -20%',
@@ -88,7 +91,7 @@ describe('FeedPage: publicidad', () => {
   })
 
   it('sin anuncio no deja un hueco en la grilla', async () => {
-    vi.mocked(reportsService.listReports).mockResolvedValue([1, 2, 3, 4].map((id) => reporte({ id, title: `Reporte ${id}` })))
+    vi.mocked(reportsService.listReports).mockResolvedValue(pagina([1, 2, 3, 4].map((id) => reporte({ id, title: `Reporte ${id}` }))))
     renderPage()
 
     await screen.findByText('Reporte 1')
@@ -108,24 +111,22 @@ describe('FeedPage: listado', () => {
       zone: undefined,
       dateFrom: undefined,
       dateTo: undefined,
-    })
+    }, undefined)
     expect(screen.getByRole('link', { name: /Perra perdida en Caballito/ })).toHaveAttribute(
       'href',
       '/reports/5'
     )
   })
 
-  it('ordena los reportes del mas nuevo al mas viejo', async () => {
-    vi.mocked(reportsService.listReports).mockResolvedValue([
-      reporte({ id: 1, title: 'Viejo', createdAt: '2026-09-01T10:00:00.000Z' }),
-      reporte({ id: 2, title: 'Nuevo', createdAt: '2026-09-20T10:00:00.000Z' }),
-    ])
+  it('respeta el orden que devuelve el backend', async () => {
+    vi.mocked(reportsService.listReports).mockResolvedValue(
+      pagina([reporte({ id: 2, title: 'Primero' }), reporte({ id: 1, title: 'Segundo' })])
+    )
 
     renderPage()
 
-    await screen.findByText('Nuevo')
-    const titulos = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
-    expect(titulos.indexOf('Nuevo')).toBeLessThan(titulos.indexOf('Viejo'))
+    await screen.findByText('Primero')
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Primero', 'Segundo'])
   })
 
   it('tiene un link para crear un reporte', async () => {
@@ -146,7 +147,7 @@ describe('FeedPage: listado', () => {
   })
 
   it('avisa cuando no hay reportes', async () => {
-    vi.mocked(reportsService.listReports).mockResolvedValue([])
+    vi.mocked(reportsService.listReports).mockResolvedValue(pagina([]))
 
     renderPage()
 
@@ -175,7 +176,8 @@ describe('FeedPage: filtros', () => {
 
     await waitFor(() =>
       expect(reportsService.listReports).toHaveBeenLastCalledWith(
-        expect.objectContaining({ status: 'published', type: 'found' })
+        expect.objectContaining({ status: 'published', type: 'found' }),
+        undefined
       )
     )
   })
@@ -196,7 +198,7 @@ describe('FeedPage: filtros', () => {
         zone: 'Palermo',
         dateFrom: '2026-09-01',
         dateTo: '2026-09-30',
-      })
+      }, undefined)
     )
   })
 
@@ -210,9 +212,71 @@ describe('FeedPage: filtros', () => {
 
     await waitFor(() =>
       expect(reportsService.listReports).toHaveBeenLastCalledWith(
-        expect.objectContaining({ type: undefined })
+        expect.objectContaining({ type: undefined }),
+        undefined
       )
     )
+  })
+})
+
+describe('FeedPage: filtro de zona con espera (#339)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('escribir la zona dispara un solo pedido tras 300 ms sin cambios', async () => {
+    renderPage()
+    await screen.findByText('Perra perdida en Caballito')
+    vi.mocked(reportsService.listReports).mockClear()
+    vi.useFakeTimers()
+
+    const zona = screen.getByLabelText('Zona')
+    for (const texto of ['P', 'Pa', 'Pal', 'Pale', 'Paler', 'Palerm', 'Palermo']) {
+      fireEvent.change(zona, { target: { value: texto } })
+      act(() => vi.advanceTimersByTime(100))
+    }
+    act(() => vi.advanceTimersByTime(199))
+    expect(reportsService.listReports).not.toHaveBeenCalled()
+
+    act(() => vi.advanceTimersByTime(1))
+    expect(reportsService.listReports).toHaveBeenCalledTimes(1)
+    expect(reportsService.listReports).toHaveBeenCalledWith(expect.objectContaining({ zone: 'Palermo' }), undefined)
+  })
+})
+
+describe('FeedPage: paginado (#339)', () => {
+  it('"Cargar más" agrega la página siguiente y desaparece al terminar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(reportsService.listReports)
+      .mockResolvedValueOnce(pagina([reporte({ id: 2, title: 'Reporte 2' })], 'cursor-1'))
+      .mockResolvedValueOnce(pagina([reporte({ id: 1, title: 'Reporte 1' })]))
+    renderPage()
+
+    await screen.findByText('Reporte 2')
+    expect(screen.getByText(/reportes más recientes/)).toHaveTextContent('Mostrando los 1 reportes más recientes')
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+
+    expect(await screen.findByText('Reporte 1')).toBeInTheDocument()
+    expect(screen.getByText('Reporte 2')).toBeInTheDocument()
+    expect(reportsService.listReports).toHaveBeenLastCalledWith(
+      expect.objectContaining({ status: 'published' }),
+      'cursor-1'
+    )
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
+  })
+
+  it('si falla la página siguiente conserva lo cargado y permite reintentar', async () => {
+    const user = userEvent.setup()
+    vi.mocked(reportsService.listReports)
+      .mockResolvedValueOnce(pagina([reporte({ id: 2, title: 'Reporte 2' })], 'cursor-1'))
+      .mockRejectedValueOnce(new Error('boom'))
+    renderPage()
+
+    await user.click(await screen.findByRole('button', { name: 'Cargar más' }))
+
+    expect(await screen.findByText(/No se pudieron cargar más reportes/)).toBeInTheDocument()
+    expect(screen.getByText('Reporte 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeEnabled()
   })
 })
 

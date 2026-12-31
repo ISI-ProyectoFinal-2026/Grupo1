@@ -89,14 +89,14 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
     expect(res.status).toBe(400);
   });
 
-  test("GET /api/reports responde 200 con un array e incluye el creado", async () => {
+  test("GET /api/reports responde 200 con una página e incluye el creado", async () => {
     const created = await createPublishedReport(token, { userId, ...baseReportData });
     createdReportIds.push(created.id);
 
     const res = await request(app).get("/api/reports");
     expect(res.status).toBe(200);
-    expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.some((r: { id: number }) => r.id === created.id)).toBe(true);
+    expect(Array.isArray(res.body.items)).toBe(true);
+    expect(res.body.items.some((r: { id: number }) => r.id === created.id)).toBe(true);
   });
 
   test("GET /api/reports?type=found filtra por tipo", async () => {
@@ -105,7 +105,7 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
 
     const res = await request(app).get("/api/reports?type=found&status=published");
     expect(res.status).toBe(200);
-    expect(res.body.some((r: { id: number }) => r.id === created.id)).toBe(true);
+    expect(res.body.items.some((r: { id: number }) => r.id === created.id)).toBe(true);
   });
 
   test("GET /api/reports/:id responde 200 con el reporte", async () => {
@@ -328,7 +328,7 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
 
     const res = await request(app).get("/api/reports");
     expect(res.status).toBe(200);
-    expect(res.body.some((r: { id: number }) => r.id === created.id)).toBe(false);
+    expect(res.body.items.some((r: { id: number }) => r.id === created.id)).toBe(false);
   });
 
   test("GET /api/reports?zone= filtra por zona", async () => {
@@ -337,7 +337,7 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
 
     const res = await request(app).get("/api/reports?zone=Plaza de Mayo");
     expect(res.status).toBe(200);
-    expect(res.body.some((r: { id: number }) => r.id === created.id)).toBe(true);
+    expect(res.body.items.some((r: { id: number }) => r.id === created.id)).toBe(true);
   });
 
   test("GET /api/reports?order=asc responde 200 y acepta el parámetro", async () => {
@@ -412,13 +412,13 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
     expect(created.body.status).toBe("pending");
 
     const feed = await request(app).get("/api/reports");
-    expect(feed.body.some((r: { id: number }) => r.id === created.body.id)).toBe(false);
+    expect(feed.body.items.some((r: { id: number }) => r.id === created.body.id)).toBe(false);
 
     const queue = await request(app)
       .get("/api/reports?status=pending")
       .set("Authorization", `Bearer ${token}`);
     expect(queue.status).toBe(200);
-    expect(queue.body.some((r: { id: number }) => r.id === created.body.id)).toBe(true);
+    expect(queue.body.items.some((r: { id: number }) => r.id === created.body.id)).toBe(true);
   });
 
   describe("visibilidad de pending/rejected (#180)", () => {
@@ -462,11 +462,11 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
       }
     );
 
-    test("GET /api/reports?status=pending responde 200 con [] para anonimo", async () => {
+    test("GET /api/reports?status=pending responde 200 sin reportes para anonimo", async () => {
       const id = await createHiddenReport("pending");
       const res = await request(app).get("/api/reports?status=pending");
       expect(res.status).toBe(200);
-      expect(res.body.some((r: { id: number }) => r.id === id)).toBe(false);
+      expect(res.body.items.some((r: { id: number }) => r.id === id)).toBe(false);
     });
 
     test("GET /api/reports?status=pending no incluye el pending de otro usuario", async () => {
@@ -475,7 +475,7 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
         .get("/api/reports?status=pending")
         .set("Authorization", `Bearer ${otherToken}`);
       expect(res.status).toBe(200);
-      expect(res.body.some((r: { id: number }) => r.id === id)).toBe(false);
+      expect(res.body.items.some((r: { id: number }) => r.id === id)).toBe(false);
     });
   });
 
@@ -503,9 +503,9 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
       const res = await request(app).get("/api/reports/mine").set("Authorization", `Bearer ${token}`);
 
       expect(res.status).toBe(200);
-      const mine = res.body.filter((r: { id: number }) => ids.includes(r.id));
+      const mine = res.body.items.filter((r: { id: number }) => ids.includes(r.id));
       expect(mine.map((r: { status: string }) => r.status)).toEqual(["resolved", "rejected", "published", "pending"]);
-      expect(res.body.every((r: { userId: number }) => r.userId === userId)).toBe(true);
+      expect(res.body.items.every((r: { userId: number }) => r.userId === userId)).toBe(true);
     });
 
     test("no incluye reportes de otro usuario", async () => {
@@ -515,7 +515,7 @@ describe("GET/POST/PUT/DELETE /api/reports", () => {
       const res = await request(app).get("/api/reports/mine").set("Authorization", `Bearer ${token}`);
 
       expect(res.status).toBe(200);
-      expect(res.body.some((r: { id: number }) => r.id === other.id)).toBe(false);
+      expect(res.body.items.some((r: { id: number }) => r.id === other.id)).toBe(false);
     });
   });
 });

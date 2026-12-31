@@ -79,9 +79,9 @@ function track(name, res) {
 // visitante: feed + detalle x2-3
 function visitor() {
   const feed = get('feed', '/api/reports')
-  checkStep(feed, 'feed', 200, (b) => Array.isArray(b) && b.length > 0)
+  checkStep(feed, 'feed', 200, (b) => Array.isArray(b.items) && b.items.length > 0)
   track('feed', feed)
-  const list = json(feed)
+  const list = json(feed)?.items
   const opens = 2 + Math.floor(Math.random() * 2)
   for (let i = 0; i < opens; i++) {
     think(...THINK)
@@ -98,7 +98,7 @@ function member() {
   if (!token) return
   think(...THINK)
   const mine = get('mine', '/api/reports/mine', token)
-  checkStep(mine, 'mine', 200, (b) => Array.isArray(b))
+  checkStep(mine, 'mine', 200, (b) => Array.isArray(b.items))
   track('mine', mine)
   think(...THINK)
   const notifications = get('notifications', '/api/notifications', token)

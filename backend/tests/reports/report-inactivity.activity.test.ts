@@ -402,7 +402,7 @@ describe("actividad y cierre por inactividad (#264)", () => {
 
       const feed = await reportsService.list({}, otherId);
 
-      expect(feed.map((r) => r.id)).not.toContain(id);
+      expect(feed.items.map((r) => r.id)).not.toContain(id);
     });
   });
 });

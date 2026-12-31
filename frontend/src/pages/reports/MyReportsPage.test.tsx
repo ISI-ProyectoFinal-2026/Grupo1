@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import MyReportsPage from '@/pages/reports/MyReportsPage'
 import * as reportsService from '@/services/reports.service'
 import { createQueryWrapper } from '@/test/query-wrapper'
+import type { CursorPage } from '@/types/pagination.types'
 import type { ReportDTO } from '@/types/report.types'
 
 vi.mock('@/services/reports.service')
@@ -33,6 +34,10 @@ function reporte(overrides: Partial<ReportDTO> = {}): ReportDTO {
   }
 }
 
+function pagina(items: ReportDTO[], nextCursor: string | null = null): CursorPage<ReportDTO> {
+  return { items, nextCursor }
+}
+
 function renderPage() {
   const { Wrapper } = createQueryWrapper()
   render(
@@ -55,13 +60,13 @@ beforeEach(() => {
 
 describe('MyReportsPage: listado', () => {
   it('muestra cada reporte propio con su estado', async () => {
-    vi.mocked(reportsService.listMyReports).mockResolvedValue([
+    vi.mocked(reportsService.listMyReports).mockResolvedValue(pagina([
       reporte({ id: 1, title: 'Pendiente de moderar', status: 'pending' }),
       reporte({ id: 2, title: 'Ya publicado', status: 'published' }),
       reporte({ id: 3, title: 'Rechazado por moderación', status: 'rejected' }),
       reporte({ id: 4, title: 'Caso cerrado', status: 'resolved' }),
       reporte({ id: 6, title: 'Denunciado', status: 'hidden' }),
-    ])
+    ]))
     renderPage()
 
     const casos: [string, string][] = [
@@ -78,7 +83,7 @@ describe('MyReportsPage: listado', () => {
   })
 
   it('muestra un estado vacío con acceso a crear un reporte', async () => {
-    vi.mocked(reportsService.listMyReports).mockResolvedValue([])
+    vi.mocked(reportsService.listMyReports).mockResolvedValue(pagina([]))
     renderPage()
 
     expect(await screen.findByText('Todavía no publicaste ningún reporte.')).toBeInTheDocument()
@@ -94,9 +99,25 @@ describe('MyReportsPage: listado', () => {
   })
 })
 
+describe('MyReportsPage: paginado (#339)', () => {
+  it('"Cargar más" agrega la página siguiente', async () => {
+    vi.mocked(reportsService.listMyReports)
+      .mockResolvedValueOnce(pagina([reporte({ id: 2, title: 'Reporte 2' })], 'cursor-1'))
+      .mockResolvedValueOnce(pagina([reporte({ id: 1, title: 'Reporte 1' })]))
+    renderPage()
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cargar más' }))
+
+    expect(await screen.findByRole('heading', { name: 'Reporte 1' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Reporte 2' })).toBeInTheDocument()
+    expect(reportsService.listMyReports).toHaveBeenLastCalledWith('cursor-1')
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
+  })
+})
+
 describe('MyReportsPage: reporte oculto por denuncias', () => {
   it('muestra los motivos y no ofrece editar, pero sí eliminar', async () => {
-    vi.mocked(reportsService.listMyReports).mockResolvedValue([
+    vi.mocked(reportsService.listMyReports).mockResolvedValue(pagina([
       reporte({
         status: 'hidden',
         hiddenReasons: [
@@ -104,7 +125,7 @@ describe('MyReportsPage: reporte oculto por denuncias', () => {
           { reason: 'duplicate', count: 1 },
         ],
       }),
-    ])
+    ]))
     renderPage()
 
     const card = (await screen.findByRole('heading', { name: 'Perro perdido en Nueva Córdoba' })).closest('li')!
@@ -118,7 +139,7 @@ describe('MyReportsPage: reporte oculto por denuncias', () => {
 
 describe('MyReportsPage: acciones', () => {
   it('lleva al detalle del reporte', async () => {
-    vi.mocked(reportsService.listMyReports).mockResolvedValue([reporte()])
+    vi.mocked(reportsService.listMyReports).mockResolvedValue(pagina([reporte()]))
     renderPage()
 
     await userEvent.click(await screen.findByRole('link', { name: 'Ver Perro perdido en Nueva Córdoba' }))
@@ -126,7 +147,7 @@ describe('MyReportsPage: acciones', () => {
   })
 
   it('lleva a editar el reporte', async () => {
-    vi.mocked(reportsService.listMyReports).mockResolvedValue([reporte({ status: 'rejected' })])
+    vi.mocked(reportsService.listMyReports).mockResolvedValue(pagina([reporte({ status: 'rejected' })]))
     renderPage()
 
     await userEvent.click(await screen.findByRole('link', { name: 'Editar Perro perdido en Nueva Córdoba' }))
@@ -135,8 +156,8 @@ describe('MyReportsPage: acciones', () => {
 
   it('elimina el reporte tras confirmar y lo saca de la lista', async () => {
     vi.mocked(reportsService.listMyReports)
-      .mockResolvedValueOnce([reporte()])
-      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce(pagina([reporte()]))
+      .mockResolvedValueOnce(pagina([]))
     vi.mocked(reportsService.deleteReport).mockResolvedValue()
     renderPage()
 
@@ -148,7 +169,7 @@ describe('MyReportsPage: acciones', () => {
   })
 
   it('no elimina si se cancela la confirmación', async () => {
-    vi.mocked(reportsService.listMyReports).mockResolvedValue([reporte()])
+    vi.mocked(reportsService.listMyReports).mockResolvedValue(pagina([reporte()]))
     renderPage()
 
     await userEvent.click(await screen.findByRole('button', { name: 'Eliminar reporte' }))

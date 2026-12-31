@@ -8,6 +8,7 @@ import {
   listReportsQuerySchema,
   reportIdParamSchema,
   reportMatchParamsSchema,
+  reportsPageQuerySchema,
   setCustomFlyerSchema,
   similarReportsSchema,
   updateReportSchema,
@@ -20,7 +21,8 @@ export async function list(req: Request, res: Response): Promise<void> {
 }
 
 export async function listMine(req: Request, res: Response): Promise<void> {
-  const reports = await reportsService.listOwned(req.userId!);
+  const page = reportsPageQuerySchema.parse(req.query);
+  const reports = await reportsService.listOwned(req.userId!, page);
   res.status(200).json(reports);
 }
 

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ReportType, ReportStatus } from "@prisma/client";
 import { locationSchema, r2ImageUrlSchema } from "./shared.validator";
+import { cursorPageQuerySchema } from "./pagination.validator";
 
 // el "hoy" del suceso se mide en hora de Argentina, no en la del server
 const EVENT_DATE_TIME_ZONE = "America/Argentina/Buenos_Aires";
@@ -86,7 +87,13 @@ export const reportMatchParamsSchema = z.object({
   matchId: z.coerce.number().int().positive(),
 });
 
-export const listReportsQuerySchema = z.object({
+// paginado del feed y de "Mis reportes" (#339)
+export const REPORTS_PAGE_LIMIT = 24;
+const REPORTS_MAX_PAGE_LIMIT = 100;
+
+export const reportsPageQuerySchema = cursorPageQuerySchema(REPORTS_PAGE_LIMIT, REPORTS_MAX_PAGE_LIMIT);
+
+export const listReportsQuerySchema = reportsPageQuerySchema.extend({
   type: z.enum([ReportType.lost, ReportType.found]).optional(),
   status: z
     .enum([ReportStatus.pending, ReportStatus.published, ReportStatus.rejected, ReportStatus.resolved, ReportStatus.hidden])
@@ -115,4 +122,5 @@ export type SetCustomFlyerInput = z.infer<typeof setCustomFlyerSchema>;
 
 export type CreateReportInput = z.infer<typeof createReportSchema>;
 export type UpdateReportInput = z.infer<typeof updateReportSchema>;
+export type ReportsPageQuery = z.infer<typeof reportsPageQuerySchema>;
 export type ListReportsQuery = z.infer<typeof listReportsQuerySchema>;

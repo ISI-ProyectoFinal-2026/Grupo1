@@ -54,6 +54,24 @@ describe("auth.service", () => {
   });
 
   describe("login()", () => {
+    // el hash corre fuera del hilo principal (ADR-0037)
+    test("verificar la contraseña no frena al resto de las solicitudes", async () => {
+      const email = uniqueEmail("login-service-loop");
+      await authService.register({ email, password: "Password123" });
+
+      let turns = 0;
+      let done = false;
+      const spin = () => {
+        turns++;
+        if (!done) setImmediate(spin);
+      };
+      setImmediate(spin);
+      await authService.login({ email, password: "Password123" });
+      done = true;
+
+      expect(turns).toBeGreaterThan(100);
+    });
+
     test("devuelve un token y el usuario sin passwordHash con credenciales correctas", async () => {
       const email = uniqueEmail("login-ok");
       await authService.register({ email, password: "Password123" });

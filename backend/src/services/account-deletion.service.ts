@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { prisma } from "../db/client";
 import { AppError } from "../errors/app-error";
 import { AccountDeleteInput } from "../validators/profile.validator";

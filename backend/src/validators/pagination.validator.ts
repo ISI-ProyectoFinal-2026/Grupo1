@@ -16,9 +16,9 @@ const cursorSchema = z
   });
 
 // limit + cursor keyset (#338)
-export function cursorPageQuerySchema(defaultLimit: number) {
+export function cursorPageQuerySchema(defaultLimit: number, maxLimit = MAX_PAGE_LIMIT) {
   return z.object({
-    limit: z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(defaultLimit),
+    limit: z.coerce.number().int().min(1).max(maxLimit).default(defaultLimit),
     cursor: cursorSchema.optional(),
   });
 }

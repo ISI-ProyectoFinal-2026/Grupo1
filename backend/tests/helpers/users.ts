@@ -1,5 +1,5 @@
 import { Role, User } from "@prisma/client";
-import bcrypt from "bcryptjs";
+import bcrypt from "bcrypt";
 import { prisma } from "../../src/db/client";
 import { signAccessToken } from "../../src/utils/jwt";
 

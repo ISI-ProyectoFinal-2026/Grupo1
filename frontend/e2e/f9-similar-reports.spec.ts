@@ -36,7 +36,7 @@ test('F9: creating a report suggests a similar one and opens it instead of publi
 
   // el borrador no se publicó
   const response = await page.request.get(`${BACKEND_URL}/api/reports?type=found`)
-  const titles = ((await response.json()) as { title: string }[]).map((r) => r.title)
+  const titles = ((await response.json()) as { items: { title: string }[] }).items.map((r) => r.title)
   expect(titles).toContain(existing.title)
   expect(titles).not.toContain(draftTitle)
 })

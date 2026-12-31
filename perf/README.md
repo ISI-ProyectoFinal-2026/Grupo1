@@ -5,7 +5,7 @@ Scripts de performance de Patitas. Todos se ejecutan desde la raíz del repo.
 ## Requisitos
 
 - k6, Node 24, Docker (Postgres del `docker-compose.yml`, puerto 5433).
-- Dependencias instaladas en `backend/` y `frontend/` (el seed reutiliza `bcryptjs` y `pg`). Si `backend/node_modules` es anterior a la cola Redis (ADR-0034), el backend no compila por falta de `bullmq` e `ioredis`: correr `npm install` en `backend/` (el CI usa `npm ci --legacy-peer-deps`).
+- Dependencias instaladas en `backend/` y `frontend/` (el seed reutiliza `bcrypt` y `pg`). Si `backend/node_modules` es anterior a la cola Redis (ADR-0034), el backend no compila por falta de `bullmq` e `ioredis`: correr `npm install` en `backend/` (el CI usa `npm ci --legacy-peer-deps`).
 
 ## 1. Base de performance
 
@@ -83,7 +83,7 @@ K6_WEB_DASHBOARD=true K6_WEB_DASHBOARD_EXPORT=perf/results/breakpoint.html k6 ru
 ```
 
 - Modelo abierto `ramping-arrival-rate`: sube la tasa de arribo (it/s) en escalones de `120 s × PERF_SCALE` (+1 s de rampa) hasta fallar SLO-1 o SLO-3. `BP_STEP_S` fija la duración del escalón en segundos.
-- Inicio y paso configurables: `BP_START_RATE` / `BP_RATE_STEP` / `BP_STEPS` (default 2 / 2 / 10). El issue propone 10 it/s con +10; en este entorno (1 backend Node, bcryptjs en JS puro) el primer escalón de 10 it/s ya está por encima de la capacidad medida, por eso el default parte bajo. k6 exige tasas enteras: internamente se usa `timeUnit: 10s`, lo que admite pasos de 0,1 it/s.
+- Inicio y paso configurables: `BP_START_RATE` / `BP_RATE_STEP` / `BP_STEPS` (default 2 / 2 / 10). El issue propone 10 it/s con +10; en el entorno de noviembre de 2026 (1 backend Node, `bcryptjs` en JS puro, reemplazado en ADR-0037) el primer escalón de 10 it/s ya está por encima de la capacidad medida, por eso el default parte bajo. k6 exige tasas enteras: internamente se usa `timeUnit: 10s`, lo que admite pasos de 0,1 it/s.
 - Mezcla `BP_VISITOR_WEIGHT` (default 80): 80 % visitante (feed + 2-3 detalles) y 20 % creación (login + crear, sin polling). Think time 0,2-0,5 s (`THINK_MIN`/`THINK_MAX`): en modelo abierto solo ocupa VUs, no define la carga.
 - VUs: `BP_PRE_VUS` 100 / `BP_MAX_VUS` 500. Si k6 no consigue VUs, descarta iteraciones y lo informa en `dropped_iterations` (el resumen lo reporta; no admite tag de escalón, por eso se cuenta aparte `bp_iterations_started{step}`).
 - Cada request lleva `step=s<N>`. Thresholds globales de SLO-1 (por endpoint, sin login) y SLO-3 con `abortOnFail` y `delayAbortEval: 30s`; al ser globales y acumulados, el corte llega tarde o no llega. El veredicto por escalón sale de la tabla de `handleSummary` (`breakpoint.slo.md`).
